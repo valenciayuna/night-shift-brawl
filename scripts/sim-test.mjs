@@ -6,21 +6,21 @@ import vm from 'node:vm';
 const el = () => ({ style:{}, textContent:'', innerHTML:'', width:0, height:0,
   getContext:()=>ctxStub });
 const ctxStub = { fillStyle:'', imageSmoothingEnabled:false,
-  fillRect(){}, beginPath(){}, ellipse(){}, arc(){}, fill(){} };
+  fillRect(){}, beginPath(){}, ellipse(){}, arc(){}, fill(){}, moveTo(){}, lineTo(){}, closePath(){}, stroke(){}, save(){}, restore(){}, translate(){}, scale(){} };
 const elements = {};
 let rafCb = null; const keyHandlers = {};
 class Tex { constructor(){ this.repeat={set(){}}; this.offset={set(){}}; } clone(){ return new Tex(); } dispose(){} }
 class Mesh { constructor(){ this.position={set(x,y,z){this.x=x;this.y=y;this.z=z}};
   this.scale={set(x,y,z){this.x=x;this.y=y}}; this.visible=false;
-  this.material={map:null,color:{setScalar(){}},opacity:1}; } }
+  this.material={map:null,color:{setScalar(){},set(){}},opacity:1}; } }
 const THREE = {
   WebGLRenderer: class { constructor(){ this.info={render:{calls:42}}; }
     setPixelRatio(){} setSize(){} render(){} },
   Scene: class { add(){} },
   Color: class { constructor(c){ this.c=c; } },
   OrthographicCamera: class { constructor(){ this.position={}; } },
-  CanvasTexture: Tex,
-  MeshBasicMaterial: class { constructor(o){ Object.assign(this,o); this.color={setScalar(){}}; } },
+  CanvasTexture: Tex, TextureLoader: class { load(){ return new Tex(); } }, SRGBColorSpace: 'srgb', LinearFilter: 1, LinearMipmapLinearFilter: 2,
+  MeshBasicMaterial: class { constructor(o){ Object.assign(this,o); this.color={setScalar(){},set(){}}; } },
   PlaneGeometry: class {},
   Mesh,
   NearestFilter: 1, RepeatWrapping: 2, SRGBColorSpace: 3
@@ -30,7 +30,7 @@ const OrigMesh = Mesh;
 THREE.Mesh = class extends OrigMesh { constructor(geo,mat){ super(); this.material=mat; } };
 
 const sandbox = {
-  console, performance, setTimeout, Math, JSON, URLSearchParams, THREE,
+  console, performance, setTimeout, setInterval:()=>0, Math, JSON, URLSearchParams, THREE,
   innerWidth:1280, innerHeight:720,
   document:{ getElementById:id=>elements[id]??=el(),
              createElement:()=>el() },
@@ -41,7 +41,8 @@ const sandbox = {
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
-code = code.replace("import * as THREE from 'three';",'');
+code = code.replace(/^import .*$/gm,'');
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
