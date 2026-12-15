@@ -733,7 +733,7 @@ function hurtEnemy(e,dmg,knock,opts={}){
   if(e.hp<=0){
     e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*player.face; e.vz=opts.launch?150:70;
     G.score+=TYPES[e.type].score; SFX.down();
-    if(e.hasWeapon&&e.weapon) dropWeapon(Math.random()<.5?e.weapon:DROP_WEAPONS[Math.floor(Math.random()*DROP_WEAPONS.length)],e.x,e.y);
+    if(e.hasWeapon&&e.weapon) dropWeapon(e.weapon,e.x,e.y);
     G.hitStop=Math.max(G.hitStop,.09); G.shake=Math.min(1,G.shake+.45);
     return;
   }
@@ -761,7 +761,7 @@ function hurtPlayer(dmg,fromX){
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=2.2; showMsg('BANGKIT! ×'+(G.lives+1),1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:8,vz:120,z:26,vx:rand(-40,40)}); }
+function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:14,vz:120,z:26,vx:rand(-40,40)}); }
 function playerAttack(kind){
   if(player.atkCd>0||player.state==='hurt'||player.dead) return;
   // pickup context
@@ -1049,7 +1049,7 @@ function render(){
   if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing')
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*20),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?18:playerPose()==='swing'?34:27),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
-  for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
+  for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.55);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
   if(G.goArrow&&Math.floor(G.time*3)%2===0){
     // GO arrow at right edge
