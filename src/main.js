@@ -326,6 +326,20 @@ const SFX={
 
 // ---------- input ----------
 const keys={}, pressed={};
+if(typeof navigator!=='undefined' && navigator.maxTouchPoints>0 && document.body) document.body.classList.add('touch');
+(document.querySelectorAll?document.querySelectorAll('#touch-ui .tbtn'):[]).forEach(btn=>{
+  const code=btn.dataset.key;
+  const down=e=>{ e.preventDefault(); if(!keys.has(code)) pressQueue.add(code); keys.add(code); };
+  const up=e=>{ e.preventDefault(); keys.delete(code); };
+  btn.addEventListener('pointerdown',down);
+  btn.addEventListener('pointerup',up);
+  btn.addEventListener('pointercancel',up);
+  btn.addEventListener('pointerleave',up);
+  btn.addEventListener('contextmenu',e=>e.preventDefault());
+});
+const _ov=document.getElementById('overlay'); if(_ov.addEventListener)_ov.addEventListener('pointerdown',()=>{
+  if(G.mode==='title'||G.mode==='over'||G.mode==='win') pressQueue.add('Enter');
+});
 addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   if(!keys[e.code]) pressed[e.code]=true;
