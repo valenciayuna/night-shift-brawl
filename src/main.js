@@ -264,7 +264,7 @@ atlasTex.generateMipmaps = false; atlasTex.colorSpace = THREE.SRGBColorSpace;
 function makeSprite(w=54,h=64){
   const tex = atlasTex.clone(); tex.needsUpdate = true;
   tex.repeat.set(CELL_W/ATLAS_W, CELL_H/ATLAS_H);
-  const mat = new THREE.MeshBasicMaterial({map:tex, transparent:true, alphaTest:.08, depthWrite:false});
+  const mat = new THREE.MeshBasicMaterial({map:tex, transparent:true, alphaTest:.08, depthWrite:false, depthTest:false, side:THREE.DoubleSide});
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w,h), mat);
   mesh.visible = false; scene.add(mesh);
   return {mesh, tex, mat, frame:''};
@@ -298,7 +298,7 @@ for(const kind of Object.keys(SHEET_SRC)){
   charPools[kind]=[];
   for(let i=0;i<10;i++){
     const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.19,.24);
-    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,side:THREE.DoubleSide});
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
     charPools[kind].push({mesh,tex,mat});
@@ -314,7 +314,7 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
   runPools[kind]=[];
   for(let i=0;i<10;i++){
     const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/8*.84,.94);
-    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,side:THREE.DoubleSide});
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
     runPools[kind].push({mesh,tex,mat});
@@ -329,7 +329,7 @@ for(const src of [kaiWeaponsB,kaiWeaponsA]){
   base.minFilter=THREE.LinearMipmapLinearFilter;
   for(let i=0;i<4;i++){
     const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.19,.24);
-    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,side:THREE.DoubleSide});
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
     kaiWeaponPool.push({mesh,tex,mat,sheet:src===kaiWeaponsB?'b':'a'});
@@ -344,7 +344,7 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
   armedPools[kind]=[];
   for(let i=0;i<8;i++){
     const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.23,.98);
-    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,side:THREE.DoubleSide});
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
     armedPools[kind].push({mesh,tex,mat});
@@ -424,7 +424,7 @@ const propPools={};
 for(const name of Object.keys(PROP_SRC)){
   propPools[name]=[];
   for(let i=0;i<8;i++){
-    const mat=new THREE.MeshBasicMaterial({map:propTex[name],transparent:true,alphaTest:.05,depthWrite:false,side:THREE.DoubleSide});
+    const mat=new THREE.MeshBasicMaterial({map:propTex[name],transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
     propPools[name].push({mesh,mat});
