@@ -418,7 +418,7 @@ function drawShadow(x,y,w=46){
   m.visible=true; m.scale.set(w/46,1,1);
   m.position.set(x-G.camX,y-2,-1);
 }
-function drawPropSprite(name,x,y,z=0,flip=1){
+function drawPropSprite(name,x,y,z=0,flip=1,front=false){
   const pool=propPools[name]; if(!pool)return;
   const idx=propIdx[name]||0; if(idx>=pool.length)return;
   propIdx[name]=idx+1;
@@ -427,7 +427,7 @@ function drawPropSprite(name,x,y,z=0,flip=1){
   spr.mesh.visible=true;
   spr.mesh.scale.set(flip*w,h,1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-2, clamp(y/40,-1,2));
-  spr.mesh.renderOrder=6+Math.round(80-y);
+  spr.mesh.renderOrder=(front?40:6)+Math.round(80-y);
   spr.mat.opacity=1;
 }
 
@@ -1001,13 +1001,13 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e)!=='swing'&&!poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+36,e.face);
+      drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+36,e.face,true);
     
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
   
   if(player.weapon&&!(player.weapon in WEAPON_ROW)&&!playerPose().startsWith('walk'))
-    drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+(playerPose()==='swing'?38:36),player.face);
+    drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+(playerPose()==='swing'?38:36),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);

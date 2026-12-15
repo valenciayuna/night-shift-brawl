@@ -82,3 +82,6 @@ body.touch #hint{display:none}
 #combo{position:static;text-align:right}
 #wave-label{font-size:.62em}
 .portrait{background-repeat:no-repeat}
+.plate.right{width:34%}
+#combo{position:absolute;left:50%;top:16%;transform:translateX(-50%);font-size:1.4em;font-weight:900}
+.portrait{flex:0 0 auto}
