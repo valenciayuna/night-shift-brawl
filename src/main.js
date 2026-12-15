@@ -343,7 +343,7 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
   base.minFilter=THREE.LinearMipmapLinearFilter;
   armedPools[kind]=[];
   for(let i=0;i<8;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.21,.92);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.18,.92);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -352,14 +352,14 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
 }
 const charIdxByKind={};
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0){
-  if(weapon&&armedPools[kind]&&(pose.startsWith('idle')||pose.startsWith('walk')||pose==='windup'||pose==='swing')){
+  if(weapon&&armedPools[kind]&&(pose.startsWith('idle')||pose.startsWith('walk')||pose==='windup'||pose==='swing'||pose==='hurt')){
     const idx=charIdxByKind[kind]||0; if(idx>=armedPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
     const spr=armedPools[kind][idx];
     const frame=pose.startsWith('idle')?0:pose.startsWith('walk')?1:pose==='windup'?2:3;
-    spr.tex.offset.set(frame*.25+.02,.04);
+    spr.tex.offset.set(frame*.25+.035,.04);
     const h=CHAR_H[kind]||64;
-    spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
+    spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
     spr.mesh.scale.set(face*h,h,1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9,clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
@@ -387,7 +387,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const frame=Math.floor(walkT*1.5)%8;
     spr.tex.offset.set(frame/8+1/8*.08,.03);
     const h=CHAR_H[kind]||64;
-    spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
+    spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
     spr.mesh.scale.set(face*h*1.15,h,1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9, clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
@@ -401,7 +401,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   const cell=poseCell(pose);
   spr.tex.offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
   const h=CHAR_H[kind]||64, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
-  spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
+  spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
   spr.mesh.scale.set(face*h,h,1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
   spr.mesh.renderOrder=10+Math.round(80-y);
