@@ -291,7 +291,7 @@ const charPools={};
 for(const kind of Object.keys(SHEET_SRC)){
   charPools[kind]=[];
   for(let i=0;i<10;i++){
-    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.19,.21);
+    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.19,.24);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -322,7 +322,7 @@ for(const src of [kaiWeaponsB,kaiWeaponsA]){
   base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
   base.minFilter=THREE.LinearMipmapLinearFilter;
   for(let i=0;i<4;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.19,.21);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.19,.24);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -407,7 +407,7 @@ const shadowTex=new THREE.CanvasTexture(shadowCv);
 const shadowSprites=[];
 for(let i=0;i<24;i++){
   const mat=new THREE.MeshBasicMaterial({map:shadowTex,color:0x000000,transparent:true,opacity:1,depthWrite:false,depthTest:false});
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(58,16),mat);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(66,18),mat);
   mesh.visible=false; mesh.renderOrder=9; scene.add(mesh);
   shadowSprites.push(mesh);
 }
@@ -1006,7 +1006,7 @@ function render(){
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
   
-  if(player.weapon&&!(player.weapon in WEAPON_ROW)&&!playerPose().startsWith('walk'))
+  if(player.weapon&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
     drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+(playerPose()==='swing'?38:36),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
