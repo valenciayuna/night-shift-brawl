@@ -75,18 +75,20 @@ function drawChar(c, ox, oy, ch, pose){
     px(c,cx-9,hipY,7,14,legCol); px(c,cx-11,hipY+13,9,5,ch.shoe);
     px(c,cx+3,hipY,7,10,legCol); px(c,cx+3,hipY+9,9,5,ch.shoe);
   } else {
-    px(c,cx-8-legSwing*.6,hipY,7,24,legCol); px(c,cx-10-legSwing,ground-4,10,4,ch.shoe);
-    px(c,cx+2+legSwing*.6,hipY,7,24,legCol); px(c,cx+2+legSwing,ground-4,10,4,ch.shoe);
+    px(c,cx-9-legSwing*.6,hipY,9,24,legCol); px(c,cx-10-legSwing,ground-4,10,4,ch.shoe);
+    px(c,cx+1+legSwing*.6,hipY,9,24,legCol); px(c,cx+2+legSwing,ground-4,10,4,ch.shoe);
   }
   // coat tails
   if(ch.coat){ px(c,cx-tw-3,shY+8,7,34,ch.top); px(c,cx+tw-4,shY+8,6,30,ch.top); }
-  // torso
+  // torso (dark outline first for arcade readability)
+  px(c,cx-tw+lean-2,shY-2,tw*2+4,24,PAL.ink);
   px(c,cx-tw+lean,shY,tw*2,20,ch.top);
   px(c,cx-tw+lean,shY+16,tw*2,4,PAL.ink); // belt
   px(c,cx-2+lean,shY+2,4,13,ch.skin); // open chest
   px(c,cx-tw+lean,shY,3,20,'rgba(0,0,0,.28)');
   // head (big, arcade proportion)
   const hx = cx-8+lean, hy = shY-17;
+  px(c,hx-2,hy-2,21,21,PAL.ink);
   px(c,hx,hy,17,17,ch.skin);
   px(c,hx+13,hy+7,4,4,ch.skin); // nose/jaw toward facing
   px(c,hx+11,hy+6,3,3,PAL.ink); // eye
@@ -487,11 +489,11 @@ function updateEnemy(e,dt){
     case 'bossintro': if(e.t<=0)e.state='chase'; return;
     case 'grabbed': return;
     case 'down':
-      e.x+=e.vx*dt; e.vx*=Math.pow(.002,dt); e.downT-=dt;
+      e.x=clamp(e.x+e.vx*dt,20,STAGES[G.stage].length-56); e.vx*=Math.pow(.002,dt); e.downT-=dt;
       if(e.downT<=0&&!e.dead){ e.state='chase'; e.iframes=.4; }
       return;
     case 'hurt':
-      e.x+=e.vx*dt; e.vx*=Math.pow(.001,dt);
+      e.x=clamp(e.x+e.vx*dt,20,STAGES[G.stage].length-56); e.vx*=Math.pow(.001,dt);
       if(e.t<=0)e.state='chase'; return;
     case 'windup':
       e.face=player.x>=e.x?1:-1;

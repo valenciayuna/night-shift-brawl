@@ -1,0 +1,98 @@
+// Headless logic playtest: runs src/main.js in a vm with DOM/THREE stubs,
+// then plays the game through its own __game hooks and simulated keys.
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const el = () => ({ style:{}, textContent:'', innerHTML:'', width:0, height:0,
+  getContext:()=>ctxStub });
+const ctxStub = { fillStyle:'', imageSmoothingEnabled:false,
+  fillRect(){}, beginPath(){}, ellipse(){}, arc(){}, fill(){} };
+const elements = {};
+let rafCb = null; const keyHandlers = {};
+class Tex { constructor(){ this.repeat={set(){}}; this.offset={set(){}}; } clone(){ return new Tex(); } dispose(){} }
+class Mesh { constructor(){ this.position={set(x,y,z){this.x=x;this.y=y;this.z=z}};
+  this.scale={set(x,y,z){this.x=x;this.y=y}}; this.visible=false;
+  this.material={map:null,color:{setScalar(){}},opacity:1}; } }
+const THREE = {
+  WebGLRenderer: class { constructor(){ this.info={render:{calls:42}}; }
+    setPixelRatio(){} setSize(){} render(){} },
+  Scene: class { add(){} },
+  Color: class { constructor(c){ this.c=c; } },
+  OrthographicCamera: class { constructor(){ this.position={}; } },
+  CanvasTexture: Tex,
+  MeshBasicMaterial: class { constructor(o){ Object.assign(this,o); this.color={setScalar(){}}; } },
+  PlaneGeometry: class {},
+  Mesh,
+  NearestFilter: 1, RepeatWrapping: 2, SRGBColorSpace: 3
+};
+// Mesh needs material from constructor arg
+const OrigMesh = Mesh;
+THREE.Mesh = class extends OrigMesh { constructor(geo,mat){ super(); this.material=mat; } };
+
+const sandbox = {
+  console, performance, setTimeout, Math, JSON, URLSearchParams, THREE,
+  innerWidth:1280, innerHeight:720,
+  document:{ getElementById:id=>elements[id]??=el(),
+             createElement:()=>el() },
+  location:{ search:'' },
+  addEventListener:(type,fn)=>{ keyHandlers[type]=fn; },
+  requestAnimationFrame:cb=>{ rafCb=cb; }
+};
+sandbox.window = sandbox; sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
+code = code.replace("import * as THREE from 'three';",'');
+vm.runInContext(code, sandbox, { filename:'main.js' });
+
+const game = sandbox.__game;
+if(!game) throw new Error('__game hooks missing');
+let now = 1000;
+function frames(n, keysDown=[]){
+  for(const code2 of keysDown) keyHandlers.keydown({code:code2, preventDefault(){}});
+  for(let i=0;i<n;i++){ now += 1000/60; const cb=rafCb; rafCb=null; cb(now); }
+  for(const code2 of keysDown) keyHandlers.keyup({code:code2});
+}
+function assert(cond,msg){ if(!cond) throw new Error('FAIL: '+msg); console.log('ok -',msg); }
+
+frames(5);
+assert(game.metrics().mode==='title','title screen loads');
+game.startGame(); frames(30);
+assert(game.metrics().alive===2,'stage 1 wave 1 spawns 2 Spike');
+assert(game.player.hp===100,'player starts full HP');
+
+// fight: teleport next to each enemy and combo until wave clears (max ~90s sim)
+function clearWave(label){
+  let guard=0;
+  while(game.enemies.some(e=>!e.dead) && guard++<60*120){
+    const e=game.enemies.find(e=>!e.dead);
+    if(e.state==='down'||e.state==='grabbed'){ frames(50); continue; }
+    game.player.x=e.x-24; game.player.y=e.y; game.player.face=1; game.player.hp=100;
+    game.player.atkCd=0;
+    game.playerAttack(guard%4===0?'kick':'punch');
+    frames(20);
+  }
+  if(game.enemies.some(e=>!e.dead)) console.log('STUCK',label,game.enemies.map(e=>[e.type,e.hp,e.state,e.x|0,e.y|0]),'player',game.player.state,game.player.weapon,game.player.grabbed?.type);
+  assert(!game.enemies.some(e=>!e.dead), label+' cleared');
+}
+clearWave('wave 1');
+console.log('score after wave1', game.G.score, 'drops', game.drops.length);
+// walk right through gate to trigger next waves, clear all of stage 1 incl boss
+for(let w=0; w<4; w++){
+  game.player.x=game.G.gateX-10; frames(30);
+  if(game.enemies.some(e=>!e.dead)) clearWave('stage1 wave/boss '+(w+2));
+  frames(90); // boss card / stage clear timers
+}
+console.log('after stage1:', JSON.stringify(game.metrics()));
+assert(game.G.stage>=1,'advanced past stage 1 (boss Warden beaten)');
+// fast-forward stages 2 and 3
+for(let s=0;s<2;s++){
+  for(let w=0;w<6 && game.G.mode==='play';w++){
+    game.player.x=game.G.gateX-10; frames(30);
+    if(game.enemies.some(e=>!e.dead)) clearWave('stage '+(game.G.stage+1)+' wave '+(w+1));
+    frames(90);
+  }
+}
+console.log('final:', JSON.stringify(game.metrics()));
+assert(game.G.mode==='win','game is beatable end to end (win state)');
+assert(game.G.score>3000,'score accumulated: '+game.G.score);
+console.log('ALL SIM TESTS PASSED');
