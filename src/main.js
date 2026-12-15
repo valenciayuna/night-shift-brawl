@@ -1033,7 +1033,7 @@ function updateHud(){
   $('timer').textContent=Math.max(0,Math.ceil(G.timer));
   $('score').textContent='SKOR '+G.score;
   const cb=$('combo'); cb.textContent=G.hits>1?G.hits+' HITS!':'';
-  cb.style.cssText='position:absolute;left:50%;top:15%;transform:translateX(-50%);color:#d8a43c;font-weight:900;font-size:1.5em;text-shadow:2px 2px 0 #12121c;z-index:7';
+  cb.style.cssText='position:absolute;left:50%;right:auto;top:15%;transform:translateX(-50%);color:#d8a43c;font-weight:900;font-size:1.5em;text-shadow:2px 2px 0 #12121c;z-index:7';
   const nearDrop=drops.find(d=>Math.abs(d.x-player.x)<24&&Math.abs(d.y-player.y)<16&&d.z<8);
   const pp=$('pickup-prompt');
   if(nearDrop&&G.mode==='play'){ pp.style.display='block';
