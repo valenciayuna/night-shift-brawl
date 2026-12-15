@@ -53,6 +53,8 @@ import armedSpike from './assets/armed/spike.png';
 import armedCobra from './assets/armed/cobra.png';
 import armedVex from './assets/armed/vex.png';
 import armedGorate from './assets/armed/gorate.png';
+import armedBruno from './assets/armed/bruno.png';
+import armedWarden from './assets/armed/warden.png';
 const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,vex:portVex,bruno:portBruno,warden:portWarden,cutter:portCutter,landlord:portLandlord};
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
@@ -333,7 +335,7 @@ for(const src of [kaiWeaponsB,kaiWeaponsA]){
     kaiWeaponPool.push({mesh,tex,mat,sheet:src===kaiWeaponsB?'b':'a'});
   } }
 let kaiWeaponIdx=0;
-const ARMED_SRC={spike:armedSpike,cobra:armedCobra,vex:armedVex,gorate:armedGorate};
+const ARMED_SRC={spike:armedSpike,cobra:armedCobra,vex:armedVex,gorate:armedGorate,bruno:armedBruno,warden:armedWarden};
 const armedPools={};
 for(const [kind,src] of Object.entries(ARMED_SRC)){
   const base=new THREE.TextureLoader().load(src);
