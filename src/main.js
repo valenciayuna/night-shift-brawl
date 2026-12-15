@@ -278,7 +278,7 @@ function setFrame(spr, name){
 // ---------- AI sprite sheets (4x4 poses, magenta-keyed) ----------
 const SHEET_SRC={kai:sheetKai,spike:sheetSpike,cobra:sheetCobra,gorate:sheetGorate,
   warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord,vex:sheetVex,bruno:sheetBruno};
-const CHAR_H={kai:64,spike:62,cobra:60,gorate:72,warden:80,cutter:68,landlord:88,vex:62,bruno:70};
+const CHAR_H={kai:57,spike:63,cobra:61,gorate:72,warden:80,cutter:68,landlord:88,vex:63,bruno:70};
 const sheetTex={};
 for(const [name,src] of Object.entries(SHEET_SRC)){
   const t=new THREE.TextureLoader().load(src);
@@ -442,7 +442,7 @@ const shadowTex=new THREE.CanvasTexture(shadowCv);
 const shadowSprites=[];
 for(let i=0;i<24;i++){
   const mat=new THREE.MeshBasicMaterial({map:shadowTex,color:0x000000,transparent:true,opacity:1,depthWrite:false,depthTest:false});
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(66,18),mat);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(48,12),mat);
   mesh.visible=false; mesh.renderOrder=9; scene.add(mesh);
   shadowSprites.push(mesh);
 }
