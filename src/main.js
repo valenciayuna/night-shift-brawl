@@ -979,7 +979,9 @@ function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
   spr.mesh.position.set(sx,y+z+9,clamp(y/40,-1,2)); spr.mesh.renderOrder=5;
   spr.mat.color.setScalar(1); spr.mat.opacity=opacity;
 }
+let cullFixed=false;
 function render(){
+  if(!cullFixed){cullFixed=true;scene.traverse(o=>{o.frustumCulled=false;});}
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
   bgLayers[0].tex.offset.x=G.camX*.0011; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
@@ -1001,13 +1003,13 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e)!=='swing'&&!poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+36,e.face,true);
+      drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+27,e.face,true);
     
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
   
   if(player.weapon&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
-    drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+(playerPose()==='swing'?38:36),player.face,true);
+    drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+(playerPose()==='swing'?34:27),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
@@ -1030,7 +1032,8 @@ function updateHud(){
   $('lives').textContent='×'+Math.max(0,G.lives);
   $('timer').textContent=Math.max(0,Math.ceil(G.timer));
   $('score').textContent='SKOR '+G.score;
-  $('combo').textContent=G.hits>1?G.hits+' HITS!':'';
+  const cb=$('combo'); cb.textContent=G.hits>1?G.hits+' HITS!':'';
+  cb.style.cssText='position:absolute;left:50%;top:15%;transform:translateX(-50%);color:#d8a43c;font-weight:900;font-size:1.5em;text-shadow:2px 2px 0 #12121c;z-index:7';
   const nearDrop=drops.find(d=>Math.abs(d.x-player.x)<24&&Math.abs(d.y-player.y)<16&&d.z<8);
   const pp=$('pickup-prompt');
   if(nearDrop&&G.mode==='play'){ pp.style.display='block';
