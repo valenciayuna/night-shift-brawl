@@ -39,6 +39,7 @@ import runBruno from './assets/run/bruno.png';
 import runWarden from './assets/run/warden.png';
 import runCutter from './assets/run/cutter.png';
 import kaiWeaponsB from './assets/weapons/kai-b.png';
+import kaiWeaponsA from './assets/weapons/kai-a.png';
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
@@ -303,9 +304,11 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
     runPools[kind].push({mesh,tex,mat});
   }
 }
-const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3};
+const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3};
+const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a'};
 const kaiWeaponPool=[];
-{ const base=new THREE.TextureLoader().load(kaiWeaponsB);
+for(const src of [kaiWeaponsB,kaiWeaponsA]){
+  const base=new THREE.TextureLoader().load(src);
   base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
   base.minFilter=THREE.LinearMipmapLinearFilter;
   for(let i=0;i<4;i++){
@@ -313,13 +316,14 @@ const kaiWeaponPool=[];
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
-    kaiWeaponPool.push({mesh,tex,mat});
+    kaiWeaponPool.push({mesh,tex,mat,sheet:src===kaiWeaponsB?'b':'a'});
   } }
 let kaiWeaponIdx=0;
 const charIdxByKind={};
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0){
-  if(kind==='kai'&&pose==='swing'&&weapon in WEAPON_ROW&&kaiWeaponIdx<kaiWeaponPool.length){
-    const spr=kaiWeaponPool[kaiWeaponIdx++];
+  if(kind==='kai'&&pose==='swing'&&weapon in WEAPON_ROW){
+    const spr=kaiWeaponPool.find(w=>w.sheet===WEAPON_SHEET[weapon]&&!w.mesh.visible)||kaiWeaponPool[0];
+    kaiWeaponIdx++;
     const frame=clamp(Math.floor((0.26-atkT)/0.26*4),0,3);
     spr.tex.offset.set(frame*.25,1-(WEAPON_ROW[weapon]+1)*.25);
     const h=CHAR_H.kai;
@@ -392,9 +396,9 @@ const shadowCv=document.createElement('canvas'); shadowCv.width=128; shadowCv.he
 const shadowTex=new THREE.CanvasTexture(shadowCv);
 const shadowSprites=[];
 for(let i=0;i<24;i++){
-  const mat=new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,depthTest:false});
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(46,12),mat);
-  mesh.visible=false; mesh.renderOrder=2; scene.add(mesh);
+  const mat=new THREE.MeshBasicMaterial({map:shadowTex,color:0x000000,transparent:true,opacity:.85,depthWrite:false,depthTest:false});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(52,14),mat);
+  mesh.visible=false; mesh.renderOrder=9; scene.add(mesh);
   shadowSprites.push(mesh);
 }
 let shadowSprIdx=0;
@@ -481,8 +485,9 @@ const bgImageTex=BG_IMAGES.map(src=>{
 function setPortrait(el,kind){
   el.textContent='';
   el.style.backgroundImage=`url(${SHEET_SRC[kind]})`;
-  el.style.backgroundSize='340% 340%';
-  el.style.backgroundPosition='52% 2%';
+  el.style.backgroundSize='620% 620%';
+  el.style.backgroundPosition='7% 0%';
+  el.style.backgroundColor='#23232f';
   el.style.backgroundRepeat='no-repeat';
 }
 setPortrait(document.getElementById('p-portrait'),'kai');
@@ -716,7 +721,7 @@ function playerAttack(kind){
   if(player.atkCd>0||player.state==='hurt'||player.dead) return;
   // pickup context
   if(kind==='punch'&&!player.weapon){
-    const d=drops.find(d=>Math.abs(d.x-player.x)<20&&Math.abs(d.y-player.y)<13&&d.z<8);
+    const d=drops.find(d=>Math.abs(d.x-player.x)<26&&Math.abs(d.y-player.y)<17&&d.z<10);
     if(d&&(d.type==='food'||d.type==='medkit')){ player.hp=clamp(player.hp+(d.type==='medkit'?55:35),0,player.maxHp); G.score+=200;
       drops.splice(drops.indexOf(d),1); SFX.pickup(); showMsg(d.type==='medkit'?'HP +55':'HP +35',.8); return; }
     if(d){ player.weapon=d.type; player.weaponDur=WEAPONS[d.type].dur; drops.splice(drops.indexOf(d),1);
@@ -969,7 +974,12 @@ function render(){
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
   bgLayers[0].tex.offset.x=G.camX*.0011; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
-  sprIdx=0; shadowIdx=0; shadowSprIdx=0; kaiWeaponIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
+  sprIdx=0; shadowIdx=0; shadowSprIdx=0;
+  for(const kind in charPools)for(const sp of charPools[kind])sp.mesh.visible=false;
+  for(const kind in runPools)for(const sp of runPools[kind])sp.mesh.visible=false;
+  for(const sp of kaiWeaponPool)sp.mesh.visible=false;
+  for(const name in propPools)for(const sp of propPools[name])sp.mesh.visible=false;
+  for(const m of shadowSprites)m.visible=false; kaiWeaponIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
   for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
   for(const d of drops){
     if(d.t<2&&Math.floor(G.time*8)%2===0)continue;
@@ -982,7 +992,7 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e)!=='swing'&&!poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*17,e.y,e.z+26,e.face);
+      drawPropSprite(e.weapon,e.x+e.face*14,e.y,e.z+22,e.face);
     
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
