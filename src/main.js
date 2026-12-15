@@ -343,7 +343,7 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
   base.minFilter=THREE.LinearMipmapLinearFilter;
   armedPools[kind]=[];
   for(let i=0;i<8;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.18,.92);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.23,.98);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -356,8 +356,8 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const idx=charIdxByKind[kind]||0; if(idx>=armedPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
     const spr=armedPools[kind][idx];
-    const frame=pose.startsWith('idle')?0:pose.startsWith('walk')?1:pose==='windup'?2:3;
-    spr.tex.offset.set(frame*.25+.035,.04);
+    const frame=pose==='hurt'?1:pose.startsWith('idle')?0:pose.startsWith('walk')?1:pose==='windup'?2:3;
+    spr.tex.offset.set(frame*.25+.01,.01);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
     spr.mesh.scale.set(face*h,h,1);
