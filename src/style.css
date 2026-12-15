@@ -77,3 +77,5 @@ body.touch #hint{display:none}
 .plate{overflow:hidden}
 #title{text-shadow:3px 3px 0 #7a1616,0 0 18px rgba(0,0,0,.8)}
 #subtitle,#controls{background:rgba(8,8,16,.55);padding:.2em .7em;border-radius:4px}
+.name-row{display:flex;gap:.7em;align-items:baseline;justify-content:space-between}
+#wave-label{margin-left:auto;text-align:right}

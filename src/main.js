@@ -40,6 +40,16 @@ import runWarden from './assets/run/warden.png';
 import runCutter from './assets/run/cutter.png';
 import kaiWeaponsB from './assets/weapons/kai-b.png';
 import kaiWeaponsA from './assets/weapons/kai-a.png';
+import portKai from './assets/portraits/kai.png';
+import portSpike from './assets/portraits/spike.png';
+import portCobra from './assets/portraits/cobra.png';
+import portGorate from './assets/portraits/gorate.png';
+import portVex from './assets/portraits/vex.png';
+import portBruno from './assets/portraits/bruno.png';
+import portWarden from './assets/portraits/warden.png';
+import portCutter from './assets/portraits/cutter.png';
+import portLandlord from './assets/portraits/landlord.png';
+const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,vex:portVex,bruno:portBruno,warden:portWarden,cutter:portCutter,landlord:portLandlord};
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
@@ -281,7 +291,7 @@ const charPools={};
 for(const kind of Object.keys(SHEET_SRC)){
   charPools[kind]=[];
   for(let i=0;i<10;i++){
-    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.25,.25);
+    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.21,.23);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -297,7 +307,7 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
   base.minFilter=THREE.LinearMipmapLinearFilter;
   runPools[kind]=[];
   for(let i=0;i<10;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/8,1);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/8*.84,.94);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -312,7 +322,7 @@ for(const src of [kaiWeaponsB,kaiWeaponsA]){
   base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
   base.minFilter=THREE.LinearMipmapLinearFilter;
   for(let i=0;i<4;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.25,.25);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.21,.23);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -325,7 +335,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const spr=kaiWeaponPool.find(w=>w.sheet===WEAPON_SHEET[weapon]&&!w.mesh.visible)||kaiWeaponPool[0];
     kaiWeaponIdx++;
     const frame=clamp(Math.floor((0.26-atkT)/0.26*4),0,3);
-    spr.tex.offset.set(frame*.25,1-(WEAPON_ROW[weapon]+1)*.25);
+    spr.tex.offset.set(frame*.25+.02,1-(WEAPON_ROW[weapon]+1)*.25+.01);
     const h=CHAR_H.kai;
     spr.mesh.visible=true;
     spr.mesh.scale.set(face*h,h,1);
@@ -340,7 +350,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     charIdxByKind[kind]=idx+1;
     const spr=runPools[kind][idx];
     const frame=Math.floor(walkT*1.5)%8;
-    spr.tex.offset.set(frame/8,0);
+    spr.tex.offset.set(frame/8+1/8*.08,.03);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
     spr.mesh.scale.set(face*h*1.15,h,1);
@@ -396,8 +406,8 @@ const shadowCv=document.createElement('canvas'); shadowCv.width=128; shadowCv.he
 const shadowTex=new THREE.CanvasTexture(shadowCv);
 const shadowSprites=[];
 for(let i=0;i<24;i++){
-  const mat=new THREE.MeshBasicMaterial({map:shadowTex,color:0x000000,transparent:true,opacity:.85,depthWrite:false,depthTest:false});
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(52,14),mat);
+  const mat=new THREE.MeshBasicMaterial({map:shadowTex,color:0x000000,transparent:true,opacity:1,depthWrite:false,depthTest:false});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(58,16),mat);
   mesh.visible=false; mesh.renderOrder=9; scene.add(mesh);
   shadowSprites.push(mesh);
 }
@@ -483,12 +493,11 @@ const bgImageTex=BG_IMAGES.map(src=>{
   return t;
 });
 function setPortrait(el,kind){
-  el.textContent='';
-  el.style.backgroundImage=`url(${SHEET_SRC[kind]})`;
-  el.style.backgroundSize='620% 620%';
-  el.style.backgroundPosition='7% 0%';
-  el.style.backgroundColor='#23232f';
-  el.style.backgroundRepeat='no-repeat';
+  if(!el||el.dataset.kind===kind)return;
+  el.dataset.kind=kind; el.textContent='';
+  el.style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
+  el.style.backgroundSize='cover';
+  el.style.backgroundPosition='center top';
 }
 setPortrait(document.getElementById('p-portrait'),'kai');
 document.getElementById('overlay').style.backgroundImage=
