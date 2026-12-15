@@ -38,6 +38,7 @@ import runGorate from './assets/run/gorate.png';
 import runBruno from './assets/run/bruno.png';
 import runWarden from './assets/run/warden.png';
 import runCutter from './assets/run/cutter.png';
+import kaiWeaponsB from './assets/weapons/kai-b.png';
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
@@ -302,8 +303,34 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
     runPools[kind].push({mesh,tex,mat});
   }
 }
+const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3};
+const kaiWeaponPool=[];
+{ const base=new THREE.TextureLoader().load(kaiWeaponsB);
+  base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
+  base.minFilter=THREE.LinearMipmapLinearFilter;
+  for(let i=0;i<4;i++){
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.25,.25);
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+    mesh.visible=false; scene.add(mesh);
+    kaiWeaponPool.push({mesh,tex,mat});
+  } }
+let kaiWeaponIdx=0;
 const charIdxByKind={};
-function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0){
+function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0){
+  if(kind==='kai'&&pose==='swing'&&weapon in WEAPON_ROW&&kaiWeaponIdx<kaiWeaponPool.length){
+    const spr=kaiWeaponPool[kaiWeaponIdx++];
+    const frame=clamp(Math.floor((0.26-atkT)/0.26*4),0,3);
+    spr.tex.offset.set(frame*.25,1-(WEAPON_ROW[weapon]+1)*.25);
+    const h=CHAR_H.kai;
+    spr.mesh.visible=true;
+    spr.mesh.scale.set(face*h,h,1);
+    spr.mesh.position.set(x-G.camX,y+z+h/2-9,clamp(y/40,-1,2));
+    spr.mesh.renderOrder=10+Math.round(80-y);
+    spr.mat.color.setScalar(flash>0?3.2:1);
+    charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
+    return;
+  }
   if(pose.startsWith('walk')&&runPools[kind]){
     const idx=charIdxByKind[kind]||0; if(idx>=runPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
@@ -924,11 +951,11 @@ function playerPose(){
   return 'idle'+(Math.floor(G.time*6)%4);
 }
 let sprIdx=0, shadowIdx=0;
-function drawActor(kind,x,y,z,face,pose,scale,flash,blink,walkT=0){
+function drawActor(kind,x,y,z,face,pose,scale,flash,blink,walkT=0,weapon=null,atkT=0){
   const sx=x-G.camX, sy=y+z;
   if(sx<-50||sx>W+50)return;
   drawShadow(x,y,44);
-  drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT);
+  drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT,weapon,atkT);
 }
 function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
   const sx=x-G.camX; if(sx<-50||sx>W+50||sprIdx>=sprPool.length)return;
@@ -942,7 +969,7 @@ function render(){
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
   bgLayers[0].tex.offset.x=G.camX*.0011; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
-  sprIdx=0; shadowIdx=0; shadowSprIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
+  sprIdx=0; shadowIdx=0; shadowSprIdx=0; kaiWeaponIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
   for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
   for(const d of drops){
     if(d.t<2&&Math.floor(G.time*8)%2===0)continue;
@@ -952,16 +979,16 @@ function render(){
   const actors=[...enemies].sort((a,b)=>a.y-b.y);
   let playerDrawn=false;
   for(const e of actors){
-    if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT); playerDrawn=true; }
+    if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e)!=='swing'&&!poseFor(e).startsWith('walk'))
       drawPropSprite(e.weapon,e.x+e.face*17,e.y,e.z+26,e.face);
     
   }
-  if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT);
+  if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
   
-  if(player.weapon&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
-    drawPropSprite(player.weapon,player.x+player.face*17,player.y,player.z+26,player.face);
+  if(player.weapon&&!(player.weapon in WEAPON_ROW)&&!playerPose().startsWith('walk'))
+    drawPropSprite(player.weapon,player.x+player.face*20,player.y,player.z+(playerPose()==='swing'?34:26),player.face);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
@@ -972,6 +999,7 @@ function render(){
   for(let i=sprIdx;i<sprPool.length;i++)sprPool[i].mesh.visible=false;
   for(const kind in charPools)for(let i=charIdxByKind[kind]||0;i<charPools[kind].length;i++)charPools[kind][i].mesh.visible=false;
   for(const kind in runPools)for(let i=charIdxByKind[kind]||0;i<runPools[kind].length;i++)runPools[kind][i].mesh.visible=false;
+  for(let i=kaiWeaponIdx;i<kaiWeaponPool.length;i++)kaiWeaponPool[i].mesh.visible=false;
   for(const name in propPools)for(let i=propIdx[name]||0;i<propPools[name].length;i++)propPools[name][i].mesh.visible=false;
   for(let i=shadowSprIdx;i<shadowSprites.length;i++)shadowSprites[i].visible=false;
   for(let i=shadowIdx;i<shadowPool.length;i++)shadowPool[i].mesh.visible=false;
