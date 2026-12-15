@@ -42,7 +42,7 @@ sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'');
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -86,7 +86,7 @@ for(let w=0; w<4; w++){
 console.log('after stage1:', JSON.stringify(game.metrics()));
 assert(game.G.stage>=1,'advanced past stage 1 (boss Warden beaten)');
 // fast-forward stages 2 and 3
-for(let s=0;s<2;s++){
+for(let s=0;s<6 && game.G.mode==="play";s++){
   for(let w=0;w<6 && game.G.mode==='play';w++){
     game.player.x=game.G.gateX-10; frames(30);
     if(game.enemies.some(e=>!e.dead)) clearWave('stage '+(game.G.stage+1)+' wave '+(w+1));

@@ -10,6 +10,10 @@ import sheetGorate from './assets/sprites/gorate.png';
 import sheetWarden from './assets/sprites/warden.png';
 import sheetCutter from './assets/sprites/cutter.png';
 import sheetLandlord from './assets/sprites/landlord.png';
+import sheetVex from './assets/sprites/vex.png';
+import sheetBruno from './assets/sprites/bruno.png';
+import bgSubway from './assets/bg-subway.jpg';
+import bgDojo from './assets/bg-dojo.jpg';
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
@@ -231,8 +235,8 @@ function setFrame(spr, name){
 
 // ---------- AI sprite sheets (4x4 poses, magenta-keyed) ----------
 const SHEET_SRC={kai:sheetKai,spike:sheetSpike,cobra:sheetCobra,gorate:sheetGorate,
-  warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord};
-const CHAR_H={kai:76,spike:74,cobra:72,gorate:86,warden:94,cutter:80,landlord:102};
+  warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord,vex:sheetVex,bruno:sheetBruno};
+const CHAR_H={kai:64,spike:62,cobra:60,gorate:72,warden:80,cutter:68,landlord:88,vex:62,bruno:70};
 const sheetTex={};
 for(const [name,src] of Object.entries(SHEET_SRC)){
   const t=new THREE.TextureLoader().load(src);
@@ -249,23 +253,29 @@ function poseCell(pose){
 }
 const charPool=[];
 for(let i=0;i<16;i++){
-  const tex=sheetTex.kai.clone(); tex.needsUpdate=true; tex.repeat.set(.25,.25);
-  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
+  const mat=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.05,depthWrite:false});
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
   mesh.visible=false; scene.add(mesh);
-  charPool.push({mesh,tex,mat,kind:''});
+  charPool.push({mesh,mat,kind:'',texByKind:{}});
 }
 let charIdx=0;
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink){
   if(charIdx>=charPool.length)return;
   const spr=charPool[charIdx++];
-  if(spr.kind!==kind){ spr.kind=kind; spr.tex.image=sheetTex[kind].image; spr.tex.needsUpdate=true; }
+  if(spr.kind!==kind){
+    spr.kind=kind;
+    if(!spr.texByKind[kind]){
+      const t=sheetTex[kind].clone(); t.needsUpdate=true; t.repeat.set(.25,.25);
+      spr.texByKind[kind]=t;
+    }
+    spr.mat.map=spr.texByKind[kind]; spr.mat.needsUpdate=true;
+  }
   const cell=poseCell(pose);
-  spr.tex.offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
+  spr.texByKind[kind].offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
   const h=CHAR_H[kind]||76, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
   spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
   spr.mesh.scale.set(face*h,h,1);
-  spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
+  spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2)); spr.mesh.renderOrder=10+Math.round(80-y);
   spr.mat.color.setScalar(flash>0?3.2:1);
   spr.mat.opacity=1;
 }
@@ -324,7 +334,7 @@ function bgTexture(kind, layer){
   t.wrapS=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace;
   return t;
 }
-const BG_IMAGES=[bgRooftop,bgAlley,bgWarehouse];
+const BG_IMAGES=[bgRooftop,bgAlley,bgWarehouse,bgSubway,bgDojo];
 const bgImageTex=BG_IMAGES.map(src=>{
   const t=new THREE.TextureLoader().load(src);
   t.wrapS=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace;
@@ -412,6 +422,8 @@ const TYPES={
   spike:{name:'SPIKE',hp:42,speed:34,dmg:9,score:100,scale:1,range:30,windup:.55,cd:1.5,weapon:'bat'},
   cobra:{name:'COBRA',hp:34,speed:62,dmg:6,score:150,scale:.96,range:28,windup:.28,cd:1.1,weapon:'pipe'},
   gorate:{name:'GORATE',hp:95,speed:24,dmg:14,score:300,scale:1.18,range:34,windup:.7,cd:1.9,weapon:'crate',heavy:true},
+  vex:{name:'VEX',hp:48,speed:72,dmg:8,score:200,scale:.97,range:30,windup:.24,cd:1.0,weapon:'bat'},
+  bruno:{name:'BRUNO',hp:120,speed:27,dmg:15,score:350,scale:1.22,range:36,windup:.62,cd:1.8,weapon:'pipe',heavy:true},
   warden:{name:'WARDEN',hp:260,speed:36,dmg:16,score:1500,scale:1.35,range:40,windup:.5,cd:1.3,weapon:'pipe',boss:true,heavy:true},
   cutter:{name:'CUTTER',hp:230,speed:74,dmg:12,score:2000,scale:1.12,range:34,windup:.3,cd:.95,weapon:'pipe',boss:true},
   landlord:{name:'THE LANDLORD',hp:380,speed:22,dmg:20,score:3000,scale:1.55,range:46,windup:.8,cd:1.7,weapon:'crate',boss:true,heavy:true}
@@ -421,8 +433,12 @@ const STAGES=[
    waves:[['spike','spike'],['spike','spike','cobra'],['cobra','spike','spike'],['spike','cobra','gorate']]},
   {name:'STAGE 2 — GANG', bg:1, length:1500, boss:'cutter',
    waves:[['cobra','cobra','spike'],['spike','gorate','cobra'],['cobra','cobra','cobra','spike'],['gorate','cobra','spike','cobra']]},
-  {name:'STAGE 3 — GUDANG', bg:2, length:1500, boss:'landlord',
-   waves:[['gorate','spike','cobra'],['cobra','gorate','cobra'],['gorate','gorate','spike'],['cobra','cobra','gorate','spike']]}
+  {name:'STAGE 3 — GUDANG', bg:2, length:1500, boss:'warden',
+   waves:[['gorate','vex','cobra'],['cobra','gorate','vex'],['gorate','bruno','spike'],['vex','cobra','gorate','bruno']]},
+  {name:'STAGE 4 — STASIUN', bg:3, length:1500, boss:'cutter',
+   waves:[['vex','vex','spike'],['bruno','cobra','vex'],['vex','gorate','bruno'],['bruno','vex','cobra','gorate']]},
+  {name:'STAGE 5 — DOJO', bg:4, length:1500, boss:'landlord',
+   waves:[['vex','bruno','cobra'],['gorate','vex','bruno'],['bruno','bruno','vex'],['vex','gorate','bruno','cobra']]}
 ];
 const WEAPONS={
   bat:{name:'TONGKAT',dmg:16,range:46,dur:7,knock:150,cd:.42},
@@ -631,10 +647,18 @@ function updatePlayer(dt){
     if(mx||my){ p.state=p.z>0?'jump':'walk'; p.walkT+=dt*9; } else if(p.z<=0&&!busy) p.state='idle';
     if(pressed.KeyZ) playerAttack('punch');
     if(pressed.KeyX) playerAttack('kick');
-    if(pressed.KeyC&&p.z<=0){ p.vz=255; p.state='jump'; SFX.jump(); }
+    if(pressed.KeyC&&p.z<=0){ p.vz=200; p.state='jump'; SFX.jump(); }
   }
   if(p.state==='hurt'){ p.x+=p.vx*dt; p.vx*=Math.pow(.001,dt); }
   if(p.z>0||p.vz>0){ p.z+=p.vz*dt; p.vz-=720*dt; if(p.z<=0){p.z=0;p.vz=0;if(!busy)p.state='idle';} }
+  for(const e of enemies){
+    if(e.dead||e.state==='down'||e.state==='grabbed')continue;
+    const dx=p.x-e.x, dy=p.y-e.y;
+    if(Math.abs(dx)<17&&Math.abs(dy)<10&&p.z<20){
+      const push=(17-Math.abs(dx))*(dx>=0?1:-1);
+      p.x+=push*.55; e.x-=push*.45;
+    }
+  }
   const st=STAGES[G.stage];
   const maxX=enemies.some(e=>!e.dead)?Math.min(G.gateX,st.length-24):st.length-24;
   p.x=clamp(p.x,22,maxX); p.y=clamp(p.y,28,78);
@@ -716,7 +740,7 @@ function updateWorld(dt){
   if(G.bossCardT>0){ G.bossCardT-=dt; if(G.bossCardT<=0)$('boss-card').style.display='none'; return; }
   if(G.hitStop>0){ G.hitStop-=dt; return; }
   G.timer-=dt;
-  if(G.timer<=0){ G.timer=99; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS!',1.2); }
+  if(G.timer<=0){ G.timer=99; player.iframes=0; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS! -12 HP',1.6); }
   updatePlayer(dt);
   for(const e of enemies) updateEnemy(e,dt);
   enemies=enemies.filter(e=>!(e.dead&&e.downT<=-.4));
@@ -739,7 +763,7 @@ function updateWorld(dt){
     if(G.bossSpawned){
       G.clearT+=dt;
       if(G.clearT>.9){ G.clearT=0; G.score+=1000; SFX.clear();
-        if(G.stage>=2) gameOver(true);
+        if(G.stage>=STAGES.length-1) gameOver(true);
         else { showMsg('STAGE CLEAR!',1.6); startStage(G.stage+1); } }
     } else if(player.x>=G.gateX-30||G.wave<0){ spawnWave(); }
     else G.goArrow=true;
@@ -774,7 +798,7 @@ function drawActor(kind,x,y,z,face,pose,scale,flash,blink){
   if(sx<-50||sx>W+50)return;
   if(shadowIdx<shadowPool.length){
     const sh=shadowPool[shadowIdx++]; sh.mesh.visible=true;
-    sh.mesh.position.set(sx,y-2,-1); sh.mesh.scale.set(scale,scale,1);
+    sh.mesh.position.set(sx,y-3,-1); sh.mesh.scale.set(1.5,1.5,1); sh.mesh.renderOrder=1;
     sh.mat.opacity=clamp(.85-z/160,.25,.85);
   }
   drawCharSprite(kind,x,y,z,face,pose,flash,blink);
@@ -784,7 +808,7 @@ function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
   const spr=sprPool[sprIdx++];
   setFrame(spr,frame); spr.mesh.visible=true;
   spr.mesh.scale.set(flip*scale,scale,1);
-  spr.mesh.position.set(sx,y+z+16,clamp(y/40,-1,2));
+  spr.mesh.position.set(sx,y+z+9,clamp(y/40,-1,2)); spr.mesh.renderOrder=5;
   spr.mat.color.setScalar(1); spr.mat.opacity=opacity;
 }
 function render(){
@@ -801,11 +825,11 @@ function render(){
   let playerDrawn=false;
   for(const e of actors){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead); playerDrawn=true; }
-    drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.flash,false);
-    if(e.hasWeapon&&e.state!=='down'&&poseFor(e)!=='swing') drawProp(e.weapon,e.x+e.face*24,e.y,e.z+22,.55,e.face);
+    drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false);
+    
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead);
-  if(player.weapon&&playerPose()!=='swing') drawProp(player.weapon,player.x+player.face*24,player.y,player.z+24,.6,player.face);
+  
   for(const pr of projectiles) drawProp(pr.type,pr.x,pr.y,pr.z,.9,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
@@ -872,6 +896,6 @@ window.__game={G,player,startGame,startStage,spawnWave,playerAttack,
 {
   const q=new URLSearchParams(location.search);
   if(q.has('debug'))G.debug=true;
-  if(q.has('play')){ startGame(); if(q.has('stage'))startStage(clamp(+q.get('stage')||0,0,2));
+  if(q.has('play')){ startGame(); if(q.has('stage'))startStage(clamp(+q.get('stage')||0,0,STAGES.length-1));
     if(q.has('boss')){ enemies=[]; G.wave=STAGES[G.stage].waves.length; spawnBoss(); } }
 }
