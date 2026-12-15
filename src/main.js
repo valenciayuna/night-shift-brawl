@@ -319,10 +319,11 @@ for(const name of Object.keys(PROP_SRC)){
 const propIdx={};
 // shadow ellipse texture
 const shadowCv=document.createElement('canvas'); shadowCv.width=128; shadowCv.height=32;
-{ const c=shadowCv.getContext('2d'); const g=c.createRadialGradient(64,16,2,64,16,62);
-  g.addColorStop(0,'rgba(0,0,0,.55)'); g.addColorStop(1,'rgba(0,0,0,0)');
-  c.fillStyle=g; c.save(); c.translate(64,16); c.scale(1,.25); c.translate(-64,-16);
-  c.beginPath(); c.arc(64,16,62,0,7); c.fill(); c.restore(); }
+{ const c=shadowCv.getContext('2d');
+  c.fillStyle='rgba(0,0,0,.5)';
+  c.beginPath(); c.ellipse(64,16,60,13,0,0,7); c.fill();
+  c.fillStyle='rgba(0,0,0,.35)';
+  c.beginPath(); c.ellipse(64,16,44,9,0,0,7); c.fill(); }
 const shadowTex=new THREE.CanvasTexture(shadowCv);
 const shadowSprites=[];
 for(let i=0;i<24;i++){
@@ -827,7 +828,6 @@ function updateWorld(dt){
   updatePlayer(dt);
   for(const e of enemies) updateEnemy(e,dt);
   enemies=enemies.filter(e=>!(e.dead&&e.downT<=-.4));
-  for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
   for(const d of drops){ d.t-=dt; if(d.z>0){d.z+=d.vz*dt;d.vz-=620*dt;if(d.z<0)d.z=0;d.x+=d.vx*dt;} }
   drops=drops.filter(d=>d.t>0);
   for(const pr of projectiles){
@@ -892,7 +892,7 @@ function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
 }
 function render(){
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
-  bgLayers[0].tex.offset.x=G.camX*.00045; bgLayers[1].tex.offset.x=G.camX*.00156;
+  bgLayers[0].tex.offset.x=G.camX*.0011; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
   sprIdx=0; shadowIdx=0; shadowSprIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
   for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }

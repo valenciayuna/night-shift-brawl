@@ -60,3 +60,7 @@ body.touch #hint{display:none}
 .plate{max-width:38%}
 #wave-label{display:block;font-size:.72em;opacity:.85}
 #score{color:#d8a43c;text-shadow:1px 1px 0 #12121c}
+
+#hud .plate{background:rgba(10,10,18,.55);border-radius:4px;padding:2px 4px}
+.name-row{white-space:nowrap;overflow:hidden}
+#enemy-name{max-width:9em;overflow:hidden;text-overflow:ellipsis}
