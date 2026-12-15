@@ -493,7 +493,7 @@ const bgImageTex=BG_IMAGES.map(src=>{
   return t;
 });
 function setPortrait(el,kind){
-  if(!el||el.dataset.kind===kind)return;
+  if(!el||!el.dataset||el.dataset.kind===kind)return;
   el.dataset.kind=kind; el.textContent='';
   el.style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
   el.style.backgroundSize='cover';
