@@ -79,3 +79,6 @@ body.touch #hint{display:none}
 #subtitle,#controls{background:rgba(8,8,16,.55);padding:.2em .7em;border-radius:4px}
 .name-row{display:flex;gap:.7em;align-items:baseline;justify-content:space-between}
 #wave-label{margin-left:auto;text-align:right}
+#combo{position:static;text-align:right}
+#wave-label{font-size:.62em}
+.portrait{background-repeat:no-repeat}

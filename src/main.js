@@ -291,7 +291,7 @@ const charPools={};
 for(const kind of Object.keys(SHEET_SRC)){
   charPools[kind]=[];
   for(let i=0;i<10;i++){
-    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.21,.23);
+    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.19,.21);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -322,7 +322,7 @@ for(const src of [kaiWeaponsB,kaiWeaponsA]){
   base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
   base.minFilter=THREE.LinearMipmapLinearFilter;
   for(let i=0;i<4;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.21,.23);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.19,.21);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -339,7 +339,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const h=CHAR_H.kai;
     spr.mesh.visible=true;
     spr.mesh.scale.set(face*h,h,1);
-    spr.mesh.position.set(x-G.camX,y+z+h/2-9,clamp(y/40,-1,2));
+    spr.mesh.position.set(x-G.camX,y+z+h/2-9-(pose==='down'?16:0),clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     spr.mat.color.setScalar(flash>0?3.2:1);
     charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
@@ -1001,13 +1001,13 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e)!=='swing'&&!poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*14,e.y,e.z+22,e.face);
+      drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+36,e.face);
     
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
   
   if(player.weapon&&!(player.weapon in WEAPON_ROW)&&!playerPose().startsWith('walk'))
-    drawPropSprite(player.weapon,player.x+player.face*20,player.y,player.z+(playerPose()==='swing'?34:26),player.face);
+    drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+(playerPose()==='swing'?38:36),player.face);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
@@ -1043,7 +1043,7 @@ function updateHud(){
   const near=boss||enemies.filter(e=>!e.dead).sort((a,b)=>dist2(player,a)-dist2(player,b))[0];
   if(near){ $('enemy-name').textContent=TYPES[near.type].name;
     $('ehp').style.width=clamp(near.hp/near.maxHp*100,0,100)+'%';
-    const ep=$('e-portrait'); ep.dataset??={}; if(ep.dataset.kind!==near.type){ep.dataset.kind=near.type;setPortrait(ep,near.type);} }
+    const ep=$('e-portrait'); if(ep&&ep.dataset&&ep.dataset.kind!==near.type)setPortrait(ep,near.type); }
   else { $('enemy-name').textContent=G.goArrow?'GO →':'—'; $('ehp').style.width='0%'; }
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
   if(G.msgT>0){ G.msgT-=STEP; if(G.msgT<=0)$('message').style.opacity=0; }
