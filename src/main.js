@@ -981,7 +981,7 @@ function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
 }
 let cullFixed=false;
 function render(){
-  if(!cullFixed){cullFixed=true;scene.traverse(o=>{o.frustumCulled=false;});}
+  if(!cullFixed){cullFixed=true;scene.traverse&&scene.traverse(o=>{o.frustumCulled=false;});}
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
   bgLayers[0].tex.offset.x=G.camX*.0011; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
