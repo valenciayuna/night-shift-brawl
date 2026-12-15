@@ -370,7 +370,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const spr=kaiWeaponPool.find(w=>w.sheet===WEAPON_SHEET[weapon]&&!w.mesh.visible)||kaiWeaponPool[0];
     kaiWeaponIdx++;
     const frame=clamp(Math.floor((0.26-atkT)/0.26*4),0,3);
-    spr.tex.offset.set(frame*.25+.002,1-(WEAPON_ROW[weapon]+1)*.25+.002);
+    spr.tex.offset.set(frame*.25+.002,1-(WEAPON_ROW[weapon]+1)*.25+.002); spr.tex.needsUpdate=true;
     const h=CHAR_H.kai;
     spr.mesh.visible=true;
     spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
