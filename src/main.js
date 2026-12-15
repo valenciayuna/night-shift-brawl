@@ -40,6 +40,7 @@ import runWarden from './assets/run/warden.png';
 import runCutter from './assets/run/cutter.png';
 import kaiWeaponsB from './assets/weapons/kai-b.png';
 import kaiWeaponsA from './assets/weapons/kai-a.png';
+import kaiWeaponsC from './assets/weapons/kai-c.png';
 import portKai from './assets/portraits/kai.png';
 import portSpike from './assets/portraits/spike.png';
 import portCobra from './assets/portraits/cobra.png';
@@ -320,10 +321,10 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
     runPools[kind].push({mesh,tex,mat});
   }
 }
-const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3,bat:2,crate:2};
-const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a',bat:'a',crate:'a'};
+const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3,bat:0,crate:2};
+const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a',bat:'c',crate:'a'};
 const kaiWeaponPool=[];
-for(const src of [kaiWeaponsB,kaiWeaponsA]){
+for(const src of [kaiWeaponsB,kaiWeaponsA,kaiWeaponsC]){
   const base=new THREE.TextureLoader().load(src);
   base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
   base.minFilter=THREE.LinearMipmapLinearFilter;
@@ -332,7 +333,7 @@ for(const src of [kaiWeaponsB,kaiWeaponsA]){
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
-    kaiWeaponPool.push({mesh,tex,mat,sheet:src===kaiWeaponsB?'b':'a'});
+    kaiWeaponPool.push({mesh,tex,mat,sheet:src===kaiWeaponsB?'b':src===kaiWeaponsA?'a':'c'});
   } }
 let kaiWeaponIdx=0;
 const ARMED_SRC={spike:armedSpike,cobra:armedCobra,vex:armedVex,gorate:armedGorate,bruno:armedBruno,warden:armedWarden};
