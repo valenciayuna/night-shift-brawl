@@ -370,7 +370,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const spr=kaiWeaponPool.find(w=>w.sheet===WEAPON_SHEET[weapon]&&!w.mesh.visible)||kaiWeaponPool[0];
     kaiWeaponIdx++;
     const frame=clamp(Math.floor((0.26-atkT)/0.26*4),0,3);
-    spr.tex.offset.set(frame*.25+.02,1-(WEAPON_ROW[weapon]+1)*.25+.01);
+    spr.tex.offset.set(frame*.25+.002,1-(WEAPON_ROW[weapon]+1)*.25+.002);
     const h=CHAR_H.kai;
     spr.mesh.visible=true;
     spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
@@ -1056,7 +1056,7 @@ function render(){
   for(let i=sprIdx;i<sprPool.length;i++)sprPool[i].mesh.visible=false;
   for(const kind in charPools)for(let i=charIdxByKind[kind]||0;i<charPools[kind].length;i++)charPools[kind][i].mesh.visible=false;
   for(const kind in runPools)for(let i=charIdxByKind[kind]||0;i<runPools[kind].length;i++)runPools[kind][i].mesh.visible=false;
-  for(let i=kaiWeaponIdx;i<kaiWeaponPool.length;i++)kaiWeaponPool[i].mesh.visible=false;
+  
   for(const name in propPools)for(let i=propIdx[name]||0;i<propPools[name].length;i++)propPools[name][i].mesh.visible=false;
   for(let i=shadowSprIdx;i<shadowSprites.length;i++)shadowSprites[i].visible=false;
   for(let i=shadowIdx;i<shadowPool.length;i++)shadowPool[i].mesh.visible=false;
