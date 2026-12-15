@@ -928,8 +928,9 @@ function updateEnemy(e,dt){
   const dx=player.x-e.x, dy=player.y-e.y, adx=Math.abs(dx);
   e.face=dx>=0?1:-1;
   const attackers=enemies.filter(o=>o.token&&!o.dead).length;
-  const wantRange=(e.type==='cobra'||e.type==='vex')?58:d.range+10;
-  let tx=player.x-e.face*wantRange, ty=player.y+((enemies.indexOf(e)%3)-1)*17;
+  // approach INSIDE attack range (was range+10, so enemies stopped short and never attacked an idle player)
+  const wantRange=(e.type==='cobra'||e.type==='vex')?d.range-2:d.range-4;
+  let tx=player.x-e.face*wantRange, ty=player.y+((enemies.indexOf(e)%3)-1)*8;
   if(adx<d.range+6&&Math.abs(dy)<13&&e.atkCd<=0&&(e.token||attackers<2)){
     e.token=true; e.state='windup'; e.t=d.windup*(d.boss&&e.phase>=2?.72:1);
     e.atkCd=d.cd*rand(.85,1.2); return;

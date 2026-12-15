@@ -1,15 +1,15 @@
 {
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Night Shift Brawl",
-  "tagline": "auto",
-  "description": "Beat'em up arcade 16-bit di atap kota: Kai melawan gelombang preman dengan combo tiga pukulan, tendangan, senjata rampasan, dan boss di akhir tiap stage. Tiga stage, tiga boss, satu shift malam.",
-  "genre": "auto",
+  "tagline": "Satu shift malam. Lima stage. Semua preman kota.",
+  "description": "Beat'em up arcade 16-bit: Kai, kurir shift malam, melawan gelombang preman di lima stage — atap, gang neon, gudang, stasiun, dojo — dengan combo tiga pukulan, tendangan, dash, block, jurus spesial, sepuluh senjata rampasan, dan boss di akhir tiap stage.",
+  "genre": "Action & adventure",
   "kind": "game",
   "build": {
     "command": "npm run build",
     "output": "dist"
   },
-  "controls": "auto",
+  "controls": "Panah: gerak · Z: pukul/ambil · X: tendang · C: lompat · Shift: dash · V: block · B: spesial · M: suara",
   "players": {
     "mode": "single"
   }
