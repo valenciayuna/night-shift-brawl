@@ -320,15 +320,15 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
     runPools[kind].push({mesh,tex,mat});
   }
 }
-const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3};
-const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a'};
+const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3,bat:2,crate:2};
+const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a',bat:'a',crate:'a'};
 const kaiWeaponPool=[];
 for(const src of [kaiWeaponsB,kaiWeaponsA]){
   const base=new THREE.TextureLoader().load(src);
   base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
   base.minFilter=THREE.LinearMipmapLinearFilter;
   for(let i=0;i<4;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.19,.24);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.245,.245);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
