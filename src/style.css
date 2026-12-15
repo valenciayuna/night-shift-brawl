@@ -85,3 +85,5 @@ body.touch #hint{display:none}
 .plate.right{width:34%}
 #combo{position:absolute;left:50%;top:16%;transform:translateX(-50%);font-size:1.4em;font-weight:900}
 .portrait{flex:0 0 auto}
+#meter{display:none}
+.plate{background:rgba(10,10,18,.82)!important}

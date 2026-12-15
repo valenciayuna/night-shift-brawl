@@ -352,11 +352,11 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
 }
 const charIdxByKind={};
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0){
-  if(weapon&&armedPools[kind]&&['idle','walk1','walk2','windup','swing'].includes(pose)){
+  if(weapon&&armedPools[kind]&&(pose.startsWith('idle')||pose.startsWith('walk')||pose==='windup'||pose==='swing')){
     const idx=charIdxByKind[kind]||0; if(idx>=armedPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
     const spr=armedPools[kind][idx];
-    const frame=pose==='idle'?0:pose.startsWith('walk')?1:pose==='windup'?2:3;
+    const frame=pose.startsWith('idle')?0:pose.startsWith('walk')?1:pose==='windup'?2:3;
     spr.tex.offset.set(frame*.25+.02,.04);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
@@ -1045,7 +1045,7 @@ function render(){
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
   
   if(player.weapon&&playerPose()!=='swing')
-    drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*16),player.y,player.z+(player.weapon==='crate'?52:playerPose()==='swing'?34:27),player.face,true);
+    drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*16),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?18:playerPose()==='swing'?34:27),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
