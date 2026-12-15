@@ -63,4 +63,17 @@ body.touch #hint{display:none}
 
 #hud .plate{background:rgba(10,10,18,.55);border-radius:4px;padding:2px 4px}
 .name-row{white-space:nowrap;overflow:hidden}
-#enemy-name{max-width:9em;overflow:hidden;text-overflow:ellipsis}
+#enemy-name{white-space:nowrap}
+
+#grade{position:absolute;inset:0;pointer-events:none;z-index:3;
+ background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(5,5,12,.5) 100%),
+ linear-gradient(180deg,rgba(10,12,30,.18),transparent 30%,transparent 62%,rgba(5,5,12,.42))}
+#game{filter:saturate(1.08) contrast(1.05)}
+#pickup-prompt{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);z-index:6;
+ background:rgba(10,10,18,.8);border:2px solid #d8a43c;color:#e8e0d0;padding:.25em .8em;
+ font-weight:900;display:none;white-space:nowrap}
+
+#hud{overflow:hidden}
+.plate{overflow:hidden}
+#title{text-shadow:3px 3px 0 #7a1616,0 0 18px rgba(0,0,0,.8)}
+#subtitle,#controls{background:rgba(8,8,16,.55);padding:.2em .7em;border-radius:4px}
