@@ -1045,7 +1045,7 @@ function render(){
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,player.t);
   
   if(player.weapon&&playerPose()!=='swing')
-    drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*16),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?18:playerPose()==='swing'?34:27),player.face,true);
+    drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*20),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?18:playerPose()==='swing'?34:27),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
