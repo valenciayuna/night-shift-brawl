@@ -14,6 +14,22 @@ import sheetVex from './assets/sprites/vex.png';
 import sheetBruno from './assets/sprites/bruno.png';
 import bgSubway from './assets/bg-subway.jpg';
 import bgDojo from './assets/bg-dojo.jpg';
+import propBarrel from './assets/props/barrel.png';
+import propCrate from './assets/props/crate.png';
+import propBat from './assets/props/bat.png';
+import propPipe from './assets/props/pipe.png';
+import propChain from './assets/props/chain.png';
+import propKatana from './assets/props/katana.png';
+import propBottle from './assets/props/bottle.png';
+import propWrench from './assets/props/wrench.png';
+import propCone from './assets/props/cone.png';
+import propTrashcan from './assets/props/trashcan.png';
+import propBox from './assets/props/box.png';
+import propFood from './assets/props/food.png';
+import propSoda from './assets/props/soda.png';
+import propMedkit from './assets/props/medkit.png';
+import propCrowbar from './assets/props/crowbar.png';
+import propBrick from './assets/props/brick.png';
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
@@ -251,32 +267,87 @@ function poseCell(pose){
   if(pose.startsWith('walk'))return [1,1,0,2,2,0][+pose.slice(4)%6];
   return POSE_CELL[pose]??0;
 }
-const charPool=[];
-for(let i=0;i<16;i++){
-  const mat=new THREE.MeshBasicMaterial({transparent:true,alphaTest:.05,depthWrite:false});
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
-  mesh.visible=false; scene.add(mesh);
-  charPool.push({mesh,mat,kind:'',texByKind:{}});
-}
-let charIdx=0;
-function drawCharSprite(kind,x,y,z,face,pose,flash,blink){
-  if(charIdx>=charPool.length)return;
-  const spr=charPool[charIdx++];
-  if(spr.kind!==kind){
-    spr.kind=kind;
-    if(!spr.texByKind[kind]){
-      const t=sheetTex[kind].clone(); t.needsUpdate=true; t.repeat.set(.25,.25);
-      spr.texByKind[kind]=t;
-    }
-    spr.mat.map=spr.texByKind[kind]; spr.mat.needsUpdate=true;
+const charPools={};
+for(const kind of Object.keys(SHEET_SRC)){
+  charPools[kind]=[];
+  for(let i=0;i<10;i++){
+    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.25,.25);
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+    mesh.visible=false; scene.add(mesh);
+    charPools[kind].push({mesh,tex,mat});
   }
+}
+const charIdxByKind={};
+function drawCharSprite(kind,x,y,z,face,pose,flash,blink){
+  const pool=charPools[kind]; if(!pool)return;
+  const idx=charIdxByKind[kind]||0; if(idx>=pool.length)return;
+  charIdxByKind[kind]=idx+1;
+  const spr=pool[idx];
   const cell=poseCell(pose);
-  spr.texByKind[kind].offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
-  const h=CHAR_H[kind]||76, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
+  spr.tex.offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
+  const h=CHAR_H[kind]||64, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
   spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
   spr.mesh.scale.set(face*h,h,1);
-  spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2)); spr.mesh.renderOrder=10+Math.round(80-y);
+  spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
+  spr.mesh.renderOrder=10+Math.round(80-y);
   spr.mat.color.setScalar(flash>0?3.2:1);
+  spr.mat.opacity=1;
+}
+// grounded prop sprites (AI-generated, alpha)
+const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chain:propChain,
+  katana:propKatana,bottle:propBottle,wrench:propWrench,cone:propCone,trashcan:propTrashcan,
+  box:propBox,food:propFood,soda:propSoda,medkit:propMedkit,crowbar:propCrowbar,brick:propBrick};
+const PROP_H={barrel:34,crate:30,bat:9,pipe:10,chain:20,katana:9,bottle:20,wrench:11,cone:26,
+  trashcan:32,box:28,food:13,soda:15,medkit:15,crowbar:10,brick:14};
+const propTex={};
+for(const [name,src] of Object.entries(PROP_SRC)){
+  const t=new THREE.TextureLoader().load(src);
+  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.LinearFilter;
+  t.minFilter=THREE.LinearMipmapLinearFilter; propTex[name]=t;
+}
+const propPools={};
+for(const name of Object.keys(PROP_SRC)){
+  propPools[name]=[];
+  for(let i=0;i<8;i++){
+    const mat=new THREE.MeshBasicMaterial({map:propTex[name],transparent:true,alphaTest:.05,depthWrite:false});
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+    mesh.visible=false; scene.add(mesh);
+    propPools[name].push({mesh,mat});
+  }
+}
+const propIdx={};
+// shadow ellipse texture
+const shadowCv=document.createElement('canvas'); shadowCv.width=128; shadowCv.height=32;
+{ const c=shadowCv.getContext('2d'); const g=c.createRadialGradient(64,16,2,64,16,62);
+  g.addColorStop(0,'rgba(0,0,0,.55)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=g; c.save(); c.translate(64,16); c.scale(1,.25); c.translate(-64,-16);
+  c.beginPath(); c.arc(64,16,62,0,7); c.fill(); c.restore(); }
+const shadowTex=new THREE.CanvasTexture(shadowCv);
+const shadowSprites=[];
+for(let i=0;i<24;i++){
+  const mat=new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(46,12),mat);
+  mesh.visible=false; mesh.renderOrder=1; scene.add(mesh);
+  shadowSprites.push(mesh);
+}
+let shadowSprIdx=0;
+function drawShadow(x,y,w=46){
+  if(shadowSprIdx>=shadowSprites.length)return;
+  const m=shadowSprites[shadowSprIdx++];
+  m.visible=true; m.scale.set(w/46,1,1);
+  m.position.set(x-G.camX,y-2,-1);
+}
+function drawPropSprite(name,x,y,z=0,flip=1){
+  const pool=propPools[name]; if(!pool)return;
+  const idx=propIdx[name]||0; if(idx>=pool.length)return;
+  propIdx[name]=idx+1;
+  const spr=pool[idx], img=propTex[name].image;
+  const h=PROP_H[name]||20, w=img&&img.width?h*img.width/img.height:h;
+  spr.mesh.visible=true;
+  spr.mesh.scale.set(flip*w,h,1);
+  spr.mesh.position.set(x-G.camX, y+z+h/2-2, clamp(y/40,-1,2));
+  spr.mesh.renderOrder=6+Math.round(80-y);
   spr.mat.opacity=1;
 }
 
@@ -443,8 +514,16 @@ const STAGES=[
 const WEAPONS={
   bat:{name:'TONGKAT',dmg:16,range:46,dur:7,knock:150,cd:.42},
   pipe:{name:'PIPA',dmg:12,range:40,dur:8,knock:70,cd:.28,stunned:.9},
-  crate:{name:'PETI',dmg:20,range:200,dur:1,knock:180,cd:.4,thrown:true}
+  crate:{name:'PETI',dmg:20,range:200,dur:1,knock:180,cd:.4,thrown:true},
+  chain:{name:'RANTAI',dmg:13,range:52,dur:6,knock:110,cd:.36},
+  katana:{name:'KATANA',dmg:22,range:48,dur:5,knock:90,cd:.3},
+  bottle:{name:'BOTOL',dmg:14,range:36,dur:2,knock:80,cd:.26,stunned:.6},
+  wrench:{name:'KUNCI INGGRIS',dmg:15,range:38,dur:8,knock:120,cd:.34},
+  crowbar:{name:'LINGGIS',dmg:17,range:44,dur:7,knock:140,cd:.38},
+  brick:{name:'BATA',dmg:18,range:200,dur:1,knock:160,cd:.4,thrown:true},
+  soda:{name:'KALENG SODA',dmg:10,range:200,dur:1,knock:60,cd:.32,thrown:true,stunned:.5}
 };
+const DROP_WEAPONS=['bat','pipe','chain','katana','bottle','wrench','crowbar','brick','soda','crate'];
 
 // ---------- state ----------
 const G={
@@ -493,7 +572,9 @@ function startStage(idx){
   const st=STAGES[idx];
   G.stage=idx; G.wave=-1; G.camX=0; G.gateX=320; G.timer=99; G.bossSpawned=false; G.goArrow=false;
   enemies=[]; drops=[]; projectiles=[]; sparks=[]; particles=[];
-  barrels=[{x:240,y:64,hp:22,dead:false},{x:620,y:40,hp:22,dead:false},{x:1010,y:66,hp:22,dead:false},{x:1360,y:42,hp:22,dead:false}];
+  barrels=[{x:240,y:64,hp:22,dead:false,kind:'barrel'},{x:620,y:40,hp:22,dead:false,kind:'trashcan'},
+    {x:1010,y:66,hp:22,dead:false,kind:'crate'},{x:1360,y:42,hp:22,dead:false,kind:'box'},
+    {x:430,y:72,hp:16,dead:false,kind:'cone'},{x:820,y:70,hp:16,dead:false,kind:'cone'}];
   Object.assign(player,{x:70,y:52,z:0,vx:0,vy:0,vz:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
   setStageBg(st.bg);
   $('boss-bar-wrap').style.display='none';
@@ -528,7 +609,7 @@ function hurtEnemy(e,dmg,knock,opts={}){
   if(e.hp<=0){
     e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*player.face; e.vz=opts.launch?150:70;
     G.score+=TYPES[e.type].score; SFX.down();
-    if(e.hasWeapon&&e.weapon) dropWeapon(e.weapon,e.x,e.y);
+    if(e.hasWeapon&&e.weapon) dropWeapon(Math.random()<.5?e.weapon:DROP_WEAPONS[Math.floor(Math.random()*DROP_WEAPONS.length)],e.x,e.y);
     G.hitStop=Math.max(G.hitStop,.09); G.shake=Math.min(1,G.shake+.45);
     return;
   }
@@ -562,8 +643,8 @@ function playerAttack(kind){
   // pickup context
   if(kind==='punch'&&!player.weapon){
     const d=drops.find(d=>Math.abs(d.x-player.x)<20&&Math.abs(d.y-player.y)<13&&d.z<8);
-    if(d&&d.type==='food'){ player.hp=clamp(player.hp+35,0,player.maxHp); G.score+=200;
-      drops.splice(drops.indexOf(d),1); SFX.pickup(); showMsg('HP +35',.8); return; }
+    if(d&&(d.type==='food'||d.type==='medkit')){ player.hp=clamp(player.hp+(d.type==='medkit'?55:35),0,player.maxHp); G.score+=200;
+      drops.splice(drops.indexOf(d),1); SFX.pickup(); showMsg(d.type==='medkit'?'HP +55':'HP +35',.8); return; }
     if(d){ player.weapon=d.type; player.weaponDur=WEAPONS[d.type].dur; drops.splice(drops.indexOf(d),1);
       player.state='grab'; player.t=.18; SFX.pickup(); showMsg(WEAPONS[d.type].name+'!',.7); return; }
     // grab a stunned / rising enemy
@@ -582,7 +663,7 @@ function playerAttack(kind){
     opts={stunned:w.stunned||0,launch:player.weapon==='bat',heavyHit:true};
     player.state='swing'; player.t=.26;
     if(w.thrown){
-      projectiles.push({type:'crate',x:player.x+player.face*18,y:player.y,z:30,vx:player.face*330,t:1.1,from:'player'});
+      projectiles.push({type:player.weapon,x:player.x+player.face*18,y:player.y,z:30,vx:player.face*330,t:1.1,from:'player'});
       player.weapon=null; player.atkCd=cd; SFX.heavy(); return;
     }
     player.weaponDur--; if(player.weaponDur<=0){ showMsg('SENJATA PATAH!',.8); player.weapon=null; }
@@ -604,8 +685,10 @@ function playerAttack(kind){
     if(dx>-10&&dx<range+8&&Math.abs(b.y-player.y)<16){
       b.hp-=dmg; hitAny=true; addParticles(b.x,b.y,8);
       if(b.hp<=0){ b.dead=true; G.score+=150; addParticles(b.x,b.y,22); SFX.heavy();
-        if(Math.random()<.65) drops.push({type:'food',x:b.x,y:b.y,t:12,z:0,vz:0,vx:0});
-        else dropWeapon(['bat','pipe','crate'][Math.floor(Math.random()*3)],b.x,b.y); }
+        const roll=Math.random();
+        if(roll<.4) drops.push({type:'food',x:b.x,y:b.y,t:12,z:0,vz:0,vx:0});
+        else if(roll<.55) drops.push({type:'medkit',x:b.x,y:b.y,t:12,z:0,vz:0,vx:0});
+        else dropWeapon(DROP_WEAPONS[Math.floor(Math.random()*DROP_WEAPONS.length)],b.x,b.y); }
     }
   }
   for(const e of enemies){
@@ -744,13 +827,13 @@ function updateWorld(dt){
   updatePlayer(dt);
   for(const e of enemies) updateEnemy(e,dt);
   enemies=enemies.filter(e=>!(e.dead&&e.downT<=-.4));
-  for(const b of barrels){ if(!b.dead) drawProp('barrel',b.x,b.y,0,1.05); }
+  for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
   for(const d of drops){ d.t-=dt; if(d.z>0){d.z+=d.vz*dt;d.vz-=620*dt;if(d.z<0)d.z=0;d.x+=d.vx*dt;} }
   drops=drops.filter(d=>d.t>0);
   for(const pr of projectiles){
     pr.x+=pr.vx*dt; pr.t-=dt;
     for(const e of enemies){ if(!e.dead&&e.state!=='down'&&Math.abs(e.x-pr.x)<22&&Math.abs(e.y-pr.y)<15){
-      hurtEnemy(e,WEAPONS.crate.dmg,WEAPONS.crate.knock,{forceDown:true,launch:true,heavyHit:true}); pr.t=0; } }
+      const pw=WEAPONS[pr.type]||WEAPONS.crate; hurtEnemy(e,pw.dmg,pw.knock,{forceDown:true,launch:true,heavyHit:true,stunned:pw.stunned||0}); pr.t=0; } }
   }
   projectiles=projectiles.filter(p=>p.t>0);
   for(const s of sparks)s.t-=dt; sparks=sparks.filter(s=>s.t>0);
@@ -796,11 +879,7 @@ let sprIdx=0, shadowIdx=0;
 function drawActor(kind,x,y,z,face,pose,scale,flash,blink){
   const sx=x-G.camX, sy=y+z;
   if(sx<-50||sx>W+50)return;
-  if(shadowIdx<shadowPool.length){
-    const sh=shadowPool[shadowIdx++]; sh.mesh.visible=true;
-    sh.mesh.position.set(sx,y-3,-1); sh.mesh.scale.set(1.5,1.5,1); sh.mesh.renderOrder=1;
-    sh.mat.opacity=clamp(.85-z/160,.25,.85);
-  }
+  drawShadow(x,y,44);
   drawCharSprite(kind,x,y,z,face,pose,flash,blink);
 }
 function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
@@ -815,11 +894,12 @@ function render(){
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
   bgLayers[0].tex.offset.x=G.camX*.00045; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
-  sprIdx=0; shadowIdx=0; charIdx=0;
-  for(const b of barrels){ if(!b.dead) drawProp('barrel',b.x,b.y,0,1.05); }
+  sprIdx=0; shadowIdx=0; shadowSprIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
+  for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
   for(const d of drops){
     if(d.t<2&&Math.floor(G.time*8)%2===0)continue;
-    drawProp(d.type,d.x,d.y,d.z,.8);
+    drawShadow(d.x,d.y,26);
+    drawPropSprite(d.type,d.x,d.y,d.z);
   }
   const actors=[...enemies].sort((a,b)=>a.y-b.y);
   let playerDrawn=false;
@@ -830,7 +910,7 @@ function render(){
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead);
   
-  for(const pr of projectiles) drawProp(pr.type,pr.x,pr.y,pr.z,.9,Math.sign(pr.vx));
+  for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
   if(G.goArrow&&Math.floor(G.time*3)%2===0){
@@ -838,7 +918,9 @@ function render(){
     drawProp('spark',G.camX+W-24,64,54,1.5);
   }
   for(let i=sprIdx;i<sprPool.length;i++)sprPool[i].mesh.visible=false;
-  for(let i=charIdx;i<charPool.length;i++)charPool[i].mesh.visible=false;
+  for(const kind in charPools)for(let i=charIdxByKind[kind]||0;i<charPools[kind].length;i++)charPools[kind][i].mesh.visible=false;
+  for(const name in propPools)for(let i=propIdx[name]||0;i<propPools[name].length;i++)propPools[name][i].mesh.visible=false;
+  for(let i=shadowSprIdx;i<shadowSprites.length;i++)shadowSprites[i].visible=false;
   for(let i=shadowIdx;i<shadowPool.length;i++)shadowPool[i].mesh.visible=false;
   renderer.render(scene,camera);
   updateHud();
