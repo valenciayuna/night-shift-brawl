@@ -3,6 +3,13 @@ import bgRooftop from './assets/bg-rooftop.jpg';
 import bgAlley from './assets/bg-alley.jpg';
 import bgWarehouse from './assets/bg-warehouse.jpg';
 import keyArt from './assets/key-art.jpg';
+import sheetKai from './assets/sprites/kai.png';
+import sheetSpike from './assets/sprites/spike.png';
+import sheetCobra from './assets/sprites/cobra.png';
+import sheetGorate from './assets/sprites/gorate.png';
+import sheetWarden from './assets/sprites/warden.png';
+import sheetCutter from './assets/sprites/cutter.png';
+import sheetLandlord from './assets/sprites/landlord.png';
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
@@ -20,9 +27,9 @@ const dist2=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.6);
 
 // ---------- renderer / scene ----------
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'});
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(1);
-renderer.setSize(W,H,false);
+renderer.setSize(W*3,H*3,false);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12121c);
 const camera = new THREE.OrthographicCamera(0,W,H,0,-10,10);
@@ -222,6 +229,47 @@ function setFrame(spr, name){
   spr.tex.offset.set(f.col*CELL_W/ATLAS_W, 1-(f.row+1)*CELL_H/ATLAS_H);
 }
 
+// ---------- AI sprite sheets (4x4 poses, magenta-keyed) ----------
+const SHEET_SRC={kai:sheetKai,spike:sheetSpike,cobra:sheetCobra,gorate:sheetGorate,
+  warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord};
+const CHAR_H={kai:76,spike:74,cobra:72,gorate:86,warden:94,cutter:80,landlord:102};
+const sheetTex={};
+for(const [name,src] of Object.entries(SHEET_SRC)){
+  const t=new THREE.TextureLoader().load(src);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter;
+  sheetTex[name]=t;
+}
+const POSE_CELL={punch1:3,punch2:4,punch3:5,kick:6,jump:7,hurt:8,down:9,windup:10,
+  swing:11,block:12,dash:13,special:14,grab:15,throw:15};
+function poseCell(pose){
+  if(pose.startsWith('idle'))return 0;
+  if(pose.startsWith('walk'))return [1,1,0,2,2,0][+pose.slice(4)%6];
+  return POSE_CELL[pose]??0;
+}
+const charPool=[];
+for(let i=0;i<16;i++){
+  const tex=sheetTex.kai.clone(); tex.needsUpdate=true; tex.repeat.set(.25,.25);
+  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+  mesh.visible=false; scene.add(mesh);
+  charPool.push({mesh,tex,mat,kind:''});
+}
+let charIdx=0;
+function drawCharSprite(kind,x,y,z,face,pose,flash,blink){
+  if(charIdx>=charPool.length)return;
+  const spr=charPool[charIdx++];
+  if(spr.kind!==kind){ spr.kind=kind; spr.tex.image=sheetTex[kind].image; spr.tex.needsUpdate=true; }
+  const cell=poseCell(pose);
+  spr.tex.offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
+  const h=CHAR_H[kind]||76, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
+  spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
+  spr.mesh.scale.set(face*h,h,1);
+  spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
+  spr.mat.color.setScalar(flash>0?3.2:1);
+  spr.mat.opacity=1;
+}
+
 // ---------- stage backgrounds (programmatic canvas textures) ----------
 function bgTexture(kind, layer){
   const cv=document.createElement('canvas'); cv.width=640; cv.height=180;
@@ -293,6 +341,7 @@ for(let i=0;i<2;i++){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(640,180),
     new THREE.MeshBasicMaterial({map:tex,transparent:i===1,depthWrite:false}));
   m.position.set(160,90,i===0?-4:-3); scene.add(m);
+  if(i===1)m.visible=false;
   bgLayers.push({mesh:m,tex});
 }
 function setStageBg(kind){
@@ -728,14 +777,7 @@ function drawActor(kind,x,y,z,face,pose,scale,flash,blink){
     sh.mesh.position.set(sx,y-2,-1); sh.mesh.scale.set(scale,scale,1);
     sh.mat.opacity=clamp(.85-z/160,.25,.85);
   }
-  if(sprIdx>=sprPool.length)return;
-  const spr=sprPool[sprIdx++];
-  setFrame(spr,kind+':'+pose);
-  spr.mesh.visible=!(blink&&Math.floor(G.time*14)%2===0);
-  const w=54*scale,h=64*scale;
-  spr.mesh.scale.set(face*w/54,h/64,1);
-  spr.mesh.position.set(sx,sy+h/2-6,clamp(y/40,-1,2));
-  spr.mat.color.setScalar(flash>0?4:1);
+  drawCharSprite(kind,x,y,z,face,pose,flash,blink);
 }
 function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
   const sx=x-G.camX; if(sx<-50||sx>W+50||sprIdx>=sprPool.length)return;
@@ -749,7 +791,7 @@ function render(){
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
   bgLayers[0].tex.offset.x=G.camX*.00045; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
-  sprIdx=0; shadowIdx=0;
+  sprIdx=0; shadowIdx=0; charIdx=0;
   for(const b of barrels){ if(!b.dead) drawProp('barrel',b.x,b.y,0,1.05); }
   for(const d of drops){
     if(d.t<2&&Math.floor(G.time*8)%2===0)continue;
@@ -760,10 +802,10 @@ function render(){
   for(const e of actors){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.flash,false);
-    if(e.hasWeapon&&e.state!=='down') drawProp(e.weapon,e.x+e.face*20,e.y,e.z+16,.62,e.face);
+    if(e.hasWeapon&&e.state!=='down'&&poseFor(e)!=='swing') drawProp(e.weapon,e.x+e.face*24,e.y,e.z+22,.55,e.face);
   }
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,playerPose(),1,player.flash,player.iframes>0&&!player.dead);
-  if(player.weapon) drawProp(player.weapon,player.x+player.face*21,player.y,player.z+17,.72,player.face);
+  if(player.weapon&&playerPose()!=='swing') drawProp(player.weapon,player.x+player.face*24,player.y,player.z+24,.6,player.face);
   for(const pr of projectiles) drawProp(pr.type,pr.x,pr.y,pr.z,.9,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
@@ -772,6 +814,7 @@ function render(){
     drawProp('spark',G.camX+W-24,64,54,1.5);
   }
   for(let i=sprIdx;i<sprPool.length;i++)sprPool[i].mesh.visible=false;
+  for(let i=charIdx;i<charPool.length;i++)charPool[i].mesh.visible=false;
   for(let i=shadowIdx;i<shadowPool.length;i++)shadowPool[i].mesh.visible=false;
   renderer.render(scene,camera);
   updateHud();
