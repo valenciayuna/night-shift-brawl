@@ -316,6 +316,14 @@ function beep(freq,dur=.07,type='square',vol=.05,slide=0){
     o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);
   }catch(e){}
 }
+let musicStep=0;
+setInterval(()=>{ if(G.mode!=='play'||muted||!audioCtx)return;
+  const bass=[55,55,65.4,55,49,49,73.4,82.4], lead=[220,0,261.6,329.6,0,293.7,220,0];
+  beep(bass[musicStep%8],.16,'triangle',.1);
+  if(lead[musicStep%8])beep(lead[musicStep%8],.12,'square',.03);
+  if(musicStep%2===0)beep(6000,.03,'square',.01);
+  musicStep++;
+},190);
 const SFX={
   punch:()=>beep(180,.06,'square',.06,-90), heavy:()=>beep(90,.14,'sawtooth',.09,-50),
   hurt:()=>beep(320,.09,'square',.05,-160), pickup:()=>{beep(660,.06,'square',.05);setTimeout(()=>beep(990,.08,'square',.05),60);},
@@ -329,17 +337,20 @@ const keys={}, pressed={};
 if(typeof navigator!=='undefined' && navigator.maxTouchPoints>0 && document.body) document.body.classList.add('touch');
 (document.querySelectorAll?document.querySelectorAll('#touch-ui .tbtn'):[]).forEach(btn=>{
   const code=btn.dataset.key;
-  const down=e=>{ e.preventDefault(); if(!keys.has(code)) pressQueue.add(code); keys.add(code); };
-  const up=e=>{ e.preventDefault(); keys.delete(code); };
+  const down=e=>{ e.preventDefault(); if(!keys[code]) pressed[code]=true; keys[code]=true; };
+  const up=e=>{ e.preventDefault(); keys[code]=false; };
   btn.addEventListener('pointerdown',down);
   btn.addEventListener('pointerup',up);
   btn.addEventListener('pointercancel',up);
   btn.addEventListener('pointerleave',up);
   btn.addEventListener('contextmenu',e=>e.preventDefault());
 });
-const _ov=document.getElementById('overlay'); if(_ov.addEventListener)_ov.addEventListener('pointerdown',()=>{
-  if(G.mode==='title'||G.mode==='over'||G.mode==='win') pressQueue.add('Enter');
+const _ov=document.getElementById('overlay');
+if(_ov.addEventListener)_ov.addEventListener('pointerdown',()=>{
+  if(G.mode==='title'||G.mode==='over'||G.mode==='win') pressed.Enter=true;
 });
+const _sb=document.getElementById('start-btn');
+if(_sb&&_sb.addEventListener)_sb.addEventListener('click',e=>{ e.stopPropagation(); pressed.Enter=true; });
 addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   if(!keys[e.code]) pressed[e.code]=true;
@@ -374,16 +385,17 @@ const WEAPONS={
 const G={
   mode:'title', stage:0, wave:-1, camX:0, gateX:0, score:0, lives:3, timer:99,
   hitStop:0, shake:0, msgT:0, bossCardT:0, time:0, stageT:0, clearT:0,
-  firstFrameMs:0, jsMs:0, fps:60, debug:false, bossSpawned:false, goArrow:false
+  firstFrameMs:0, jsMs:0, fps:60, debug:false, bossSpawned:false, goArrow:false, meter:0, hits:0, hitsT:0
 };
 const player={kind:'kai',x:70,y:52,z:0,vx:0,vy:0,vz:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
-  combo:0,comboT:0,atkCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false};
-let enemies=[], drops=[], projectiles=[], sparks=[];
+  combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false};
+let enemies=[], drops=[], projectiles=[], sparks=[], particles=[], barrels=[];
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
 const shadowPool=[]; for(let i=0;i<20;i++){ const s=makeSprite(34,42); setFrame(s,'shadow'); shadowPool.push(s); }
 
 function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=dur; }
 function addSpark(x,y,z=26){ sparks.push({x,y,z,t:.18}); }
+function addParticles(x,y,n=8){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(8,34),vx:rand(-80,80),vy:rand(-16,16),vz:rand(20,110),t:rand(.25,.55)}); }
 function spawnEnemy(type,x,y){
   const d=TYPES[type];
   const e={kind:type,type,x,y:y??rand(34,72),z:0,vx:0,vy:0,vz:0,hp:d.hp,maxHp:d.hp,face:-1,
@@ -415,7 +427,8 @@ function spawnBoss(){
 function startStage(idx){
   const st=STAGES[idx];
   G.stage=idx; G.wave=-1; G.camX=0; G.gateX=320; G.timer=99; G.bossSpawned=false; G.goArrow=false;
-  enemies=[]; drops=[]; projectiles=[]; sparks=[];
+  enemies=[]; drops=[]; projectiles=[]; sparks=[]; particles=[];
+  barrels=[{x:240,y:64,hp:22,dead:false},{x:620,y:40,hp:22,dead:false},{x:1010,y:66,hp:22,dead:false},{x:1360,y:42,hp:22,dead:false}];
   Object.assign(player,{x:70,y:52,z:0,vx:0,vy:0,vz:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
   setStageBg(st.bg);
   $('boss-bar-wrap').style.display='none';
@@ -424,7 +437,7 @@ function startStage(idx){
   spawnWave();
 }
 function startGame(){
-  G.score=0; G.lives=3; G.mode='play';
+  G.score=0; G.lives=3; G.meter=0; G.hits=0; G.mode='play';
   $('overlay').style.display='none';
   startStage(0);
 }
@@ -441,7 +454,11 @@ function gameOver(win){
 // ---------- combat helpers ----------
 function hurtEnemy(e,dmg,knock,opts={}){
   if(e.dead||e.state==='down') return;
-  e.hp-=dmg; e.flash=.09; addSpark(e.x,e.y,30);
+  if(!opts.launch&&(e.type==='cobra'||e.type==='gorate')&&e.state==='chase'&&Math.random()<.22){
+    e.hp-=1; addSpark(e.x,e.y,30); beep(520,.07,'square',.08,-220); showMsg('DIBLOCK!',.4); return;
+  }
+  e.hp-=dmg; e.flash=.09; addSpark(e.x,e.y,30); addParticles(e.x,e.y,opts.heavyHit?14:7);
+  G.hits++; G.hitsT=2.2; G.meter=clamp(G.meter+(opts.heavyHit?7:4),0,100);
   const heavy=TYPES[e.type].heavy;
   if(e.hp<=0){
     e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*player.face; e.vz=opts.launch?150:70;
@@ -462,6 +479,9 @@ function hurtEnemy(e,dmg,knock,opts={}){
 }
 function hurtPlayer(dmg,fromX){
   if(player.iframes>0||player.dead||G.mode!=='play') return;
+  if(player.state==='block'){ player.hp-=Math.max(1,Math.round(dmg*.15));
+    player.x+=(player.x<fromX?-1:1)*7; addSpark(player.x,player.y,30); addParticles(player.x,player.y,6);
+    beep(520,.07,'square',.08,-220); return; }
   player.hp-=dmg; player.flash=.1; player.iframes=1.1; player.state='hurt'; player.t=.32;
   player.vx=(player.x<fromX?-1:1)*95; player.weapon=null;
   G.hitStop=Math.max(G.hitStop,.07); G.shake=Math.min(1,G.shake+.5); SFX.hurt();
@@ -477,6 +497,8 @@ function playerAttack(kind){
   // pickup context
   if(kind==='punch'&&!player.weapon){
     const d=drops.find(d=>Math.abs(d.x-player.x)<20&&Math.abs(d.y-player.y)<13&&d.z<8);
+    if(d&&d.type==='food'){ player.hp=clamp(player.hp+35,0,player.maxHp); G.score+=200;
+      drops.splice(drops.indexOf(d),1); SFX.pickup(); showMsg('HP +35',.8); return; }
     if(d){ player.weapon=d.type; player.weaponDur=WEAPONS[d.type].dur; drops.splice(drops.indexOf(d),1);
       player.state='grab'; player.t=.18; SFX.pickup(); showMsg(WEAPONS[d.type].name+'!',.7); return; }
     // grab a stunned / rising enemy
@@ -511,6 +533,16 @@ function playerAttack(kind){
   }
   player.atkCd=cd;
   let hitAny=false;
+  for(const b of barrels){
+    if(b.dead)continue;
+    const dx=(b.x-player.x)*player.face;
+    if(dx>-10&&dx<range+8&&Math.abs(b.y-player.y)<16){
+      b.hp-=dmg; hitAny=true; addParticles(b.x,b.y,8);
+      if(b.hp<=0){ b.dead=true; G.score+=150; addParticles(b.x,b.y,22); SFX.heavy();
+        if(Math.random()<.65) drops.push({type:'food',x:b.x,y:b.y,t:12,z:0,vz:0,vx:0});
+        else dropWeapon(['bat','pipe','crate'][Math.floor(Math.random()*3)],b.x,b.y); }
+    }
+  }
   for(const e of enemies){
     if(e.dead||e.state==='down'||e.state==='grabbed') continue;
     const dx=(e.x-player.x)*player.face;
@@ -525,9 +557,22 @@ function playerAttack(kind){
 // ---------- update ----------
 function updatePlayer(dt){
   const p=player;
-  p.atkCd-=dt; p.comboT-=dt; p.iframes-=dt; p.flash-=dt; p.t-=dt;
+  p.atkCd-=dt; p.comboT-=dt; p.iframes-=dt; p.flash-=dt; p.t-=dt; p.dashCd-=dt;
   if(p.comboT<=0) p.combo=0;
-  const busy=['punch1','punch2','punch3','kick','swing','grab','throw','hurt'].includes(p.state)&&p.t>0;
+  const busy=['punch1','punch2','punch3','kick','swing','grab','throw','hurt','dash','special'].includes(p.state)&&p.t>0;
+  if((pressed.ShiftLeft||pressed.ShiftRight)&&p.dashCd<=0&&p.state!=='hurt'&&!p.dead){
+    p.state='dash'; p.t=.22; p.dashCd=.55; p.iframes=Math.max(p.iframes,.26);
+    p.vx=p.face*320; beep(300,.12,'sawtooth',.05,700); addParticles(p.x,p.y,8);
+  }
+  if(p.state==='dash'){ p.x+=p.vx*dt; }
+  if(keys.KeyV&&(p.state==='idle'||p.state==='walk'||p.state==='block')&&p.z<=0){ p.state='block'; p.t=.12; }
+  if(pressed.KeyB&&G.meter>=100&&p.state!=='hurt'&&!p.dead){
+    G.meter=0; p.state='special'; p.t=.45; p.iframes=Math.max(p.iframes,.5);
+    G.shake=1; G.hitStop=Math.max(G.hitStop,.06); showMsg('CYCLONE KICK!',.9);
+    beep(180,.4,'sawtooth',.13,900); addParticles(p.x,p.y,26);
+    for(const e of enemies) if(!e.dead&&Math.abs(e.x-p.x)<64&&Math.abs(e.y-p.y)<26)
+      hurtEnemy(e,26,220,{forceDown:true,launch:true,heavyHit:true});
+  }
   let mx=0,my=0;
   if(!busy&&!p.dead){
     if(keys.ArrowLeft){mx=-1;p.face=-1;} if(keys.ArrowRight){mx=1;p.face=1;}
@@ -626,6 +671,7 @@ function updateWorld(dt){
   updatePlayer(dt);
   for(const e of enemies) updateEnemy(e,dt);
   enemies=enemies.filter(e=>!(e.dead&&e.downT<=-.4));
+  for(const b of barrels){ if(!b.dead) drawProp('barrel',b.x,b.y,0,1.05); }
   for(const d of drops){ d.t-=dt; if(d.z>0){d.z+=d.vz*dt;d.vz-=620*dt;if(d.z<0)d.z=0;d.x+=d.vx*dt;} }
   drops=drops.filter(d=>d.t>0);
   for(const pr of projectiles){
@@ -635,6 +681,9 @@ function updateWorld(dt){
   }
   projectiles=projectiles.filter(p=>p.t>0);
   for(const s of sparks)s.t-=dt; sparks=sparks.filter(s=>s.t>0);
+  for(const pt of particles){ pt.t-=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.z+=pt.vz*dt; pt.vz-=420*dt; if(pt.z<0)pt.z=0; }
+  particles=particles.filter(pt=>pt.t>0);
+  if(G.hitsT>0){ G.hitsT-=dt; if(G.hitsT<=0)G.hits=0; }
   // wave / stage progression
   const alive=enemies.filter(e=>!e.dead);
   if(G.mode==='play'&&alive.length===0&&!player.dead){
@@ -701,6 +750,7 @@ function render(){
   bgLayers[0].tex.offset.x=G.camX*.00045; bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
   sprIdx=0; shadowIdx=0;
+  for(const b of barrels){ if(!b.dead) drawProp('barrel',b.x,b.y,0,1.05); }
   for(const d of drops){
     if(d.t<2&&Math.floor(G.time*8)%2===0)continue;
     drawProp(d.type,d.x,d.y,d.z,.8);
@@ -716,6 +766,7 @@ function render(){
   if(player.weapon) drawProp(player.weapon,player.x+player.face*21,player.y,player.z+17,.72,player.face);
   for(const pr of projectiles) drawProp(pr.type,pr.x,pr.y,pr.z,.9,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,1.1);
+  for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
   if(G.goArrow&&Math.floor(G.time*3)%2===0){
     // GO arrow at right edge
     drawProp('spark',G.camX+W-24,64,54,1.5);
@@ -730,6 +781,9 @@ function updateHud(){
   $('lives').textContent='×'+Math.max(0,G.lives);
   $('timer').textContent=Math.max(0,Math.ceil(G.timer));
   $('score').textContent='SKOR '+G.score;
+  $('combo').textContent=G.hits>1?G.hits+' HITS!':'';
+  const mf=$('meter-fill'); mf.style.width=G.meter+'%';
+  mf.style.background=G.meter>=100?'#e8e0d0':'#d8a43c';
   $('weapon-label').textContent=player.weapon?WEAPONS[player.weapon].name+' · '+player.weaponDur+'×':'TANGAN KOSONG';
   const boss=enemies.find(e=>TYPES[e.type].boss&&!e.dead);
   const near=boss||enemies.filter(e=>!e.dead).sort((a,b)=>dist2(player,a)-dist2(player,b))[0];
