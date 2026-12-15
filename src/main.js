@@ -278,7 +278,7 @@ function setFrame(spr, name){
 // ---------- AI sprite sheets (4x4 poses, magenta-keyed) ----------
 const SHEET_SRC={kai:sheetKai,spike:sheetSpike,cobra:sheetCobra,gorate:sheetGorate,
   warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord,vex:sheetVex,bruno:sheetBruno};
-const CHAR_H={kai:57,spike:63,cobra:61,gorate:72,warden:80,cutter:68,landlord:88,vex:63,bruno:70};
+const CHAR_H={kai:62,spike:63,cobra:61,gorate:72,warden:80,cutter:68,landlord:88,vex:63,bruno:70};
 const sheetTex={};
 for(const [name,src] of Object.entries(SHEET_SRC)){
   const t=new THREE.TextureLoader().load(src);
@@ -360,7 +360,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.tex.offset.set(frame*.25+.01,.01);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
-    spr.mesh.scale.set(face*h,h,1);
+    spr.mesh.scale.set(face*h*(0.9+y/260),h*(0.9+y/260),1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9,clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     spr.mat.color.setScalar(flash>0?3.2:1);
@@ -373,7 +373,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.tex.offset.set(frame*.25+.02,1-(WEAPON_ROW[weapon]+1)*.25+.01);
     const h=CHAR_H.kai;
     spr.mesh.visible=true;
-    spr.mesh.scale.set(face*h,h,1);
+    spr.mesh.scale.set(face*h*(0.9+y/260),h*(0.9+y/260),1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9-(pose==='down'?16:0),clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     spr.mat.color.setScalar(flash>0?3.2:1);
@@ -388,7 +388,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.tex.offset.set(frame/8+1/8*.08,.03);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
-    spr.mesh.scale.set(face*h*1.15,h,1);
+    spr.mesh.scale.set(face*h*1.15*(0.9+y/260),h*(0.9+y/260),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9, clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     spr.mat.color.setScalar(flash>0?3.2:1);
@@ -402,7 +402,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   spr.tex.offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
   const h=CHAR_H[kind]||64, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
   spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
-  spr.mesh.scale.set(face*h,h,1);
+  spr.mesh.scale.set(face*h*(0.9+y/260),h*(0.9+y/260),1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
   spr.mesh.renderOrder=10+Math.round(80-y);
   spr.mat.color.setScalar(flash>0?3.2:1);
