@@ -2,73 +2,73 @@ import * as THREE from 'three';
 import { SCENES } from './story.js';
 const DUB_FILES=import.meta.glob('./assets/dub/*.mp3',{query:'?url',import:'default'}); // lazy: no dub downloads at boot
 const MUSIC_FILES=import.meta.glob('./assets/music/*.ogg',{query:'?url',import:'default'}); // lazy: only current stage+boss fetched
-import bgRooftop from './assets/bg-rooftop.jpg';
-import bgAlley from './assets/bg-alley.jpg';
-import bgWarehouse from './assets/bg-warehouse.jpg';
-import keyArt from './assets/key-art.jpg';
-import sheetKai from './assets/sprites/kai.png';
-import sheetSpike from './assets/sprites/spike.png';
-import sheetCobra from './assets/sprites/cobra.png';
-import sheetGorate from './assets/sprites/gorate.png';
-import sheetWarden from './assets/sprites/warden.png';
-import sheetCutter from './assets/sprites/cutter.png';
-import sheetLandlord from './assets/sprites/landlord.png';
-import sheetVex from './assets/sprites/vex.png';
-import sheetBruno from './assets/sprites/bruno.png';
-import bgSubway from './assets/bg-subway.jpg';
-import bgDojo from './assets/bg-dojo.jpg';
-import propBarrel from './assets/props/barrel.png';
-import propCrate from './assets/props/crate.png';
-import propBat from './assets/props/bat.png';
-import propPipe from './assets/props/pipe.png';
-import propChain from './assets/props/chain.png';
-import propKatana from './assets/props/katana.png';
-import propBottle from './assets/props/bottle.png';
-import propWrench from './assets/props/wrench.png';
-import propCone from './assets/props/cone.png';
-import propTrashcan from './assets/props/trashcan.png';
-import propBox from './assets/props/box.png';
-import propFood from './assets/props/food.png';
-import propSoda from './assets/props/soda.png';
-import propMedkit from './assets/props/medkit.png';
-import propCrowbar from './assets/props/crowbar.png';
-import propBrick from './assets/props/brick.png';
-import runKai from './assets/run/kai.png';
-import runSpike from './assets/run/spike.png';
-import runCobra from './assets/run/cobra.png';
-import runVex from './assets/run/vex.png';
-import runGorate from './assets/run/gorate.png';
-import runBruno from './assets/run/bruno.png';
-import runWarden from './assets/run/warden.png';
-import runCutter from './assets/run/cutter.png';
-import kaiWeaponsB from './assets/weapons/kai-b.png';
-import kaiWeaponsA from './assets/weapons/kai-a.png';
-import kaiWeaponsC from './assets/weapons/kai-c.png';
-import vexWeaponsB from './assets/weapons/vex-b.png';
-import vexWeaponsA from './assets/weapons/vex-a.png';
-import vexWeaponsC from './assets/weapons/vex-c.png';
-import portKai from './assets/portraits/kai.png';
-import portSpike from './assets/portraits/spike.png';
-import portCobra from './assets/portraits/cobra.png';
-import portGorate from './assets/portraits/gorate.png';
-import portVex from './assets/portraits/vex.png';
-import portBruno from './assets/portraits/bruno.png';
-import portWarden from './assets/portraits/warden.png';
-import portCutter from './assets/portraits/cutter.png';
-import portLandlord from './assets/portraits/landlord.png';
-import armedSpike from './assets/armed/spike.png';
-import armedCobra from './assets/armed/cobra.png';
-import armedVex from './assets/armed/vex.png';
-import armedGorate from './assets/armed/gorate.png';
-import armedBruno from './assets/armed/bruno.png';
-import armedWarden from './assets/armed/warden.png';
-import armedRunKai from './assets/armed-run/kai.png';
-import armedRunSpike from './assets/armed-run/spike.png';
-import armedRunCobra from './assets/armed-run/cobra.png';
-import armedRunGorate from './assets/armed-run/gorate.png';
-import armedRunBruno from './assets/armed-run/bruno.png';
-import armedRunVex from './assets/armed-run/vex.png';
-import armedRunWarden from './assets/armed-run/warden.png';
+import bgRooftop from './assets/bg-rooftop.webp';
+import bgAlley from './assets/bg-alley.webp';
+import bgWarehouse from './assets/bg-warehouse.webp';
+import keyArt from './assets/key-art.webp';
+import sheetKai from './assets/sprites/kai.webp';
+import sheetSpike from './assets/sprites/spike.webp';
+import sheetCobra from './assets/sprites/cobra.webp';
+import sheetGorate from './assets/sprites/gorate.webp';
+import sheetWarden from './assets/sprites/warden.webp';
+import sheetCutter from './assets/sprites/cutter.webp';
+import sheetLandlord from './assets/sprites/landlord.webp';
+import sheetVex from './assets/sprites/vex.webp';
+import sheetBruno from './assets/sprites/bruno.webp';
+import bgSubway from './assets/bg-subway.webp';
+import bgDojo from './assets/bg-dojo.webp';
+import propBarrel from './assets/props/barrel.webp';
+import propCrate from './assets/props/crate.webp';
+import propBat from './assets/props/bat.webp';
+import propPipe from './assets/props/pipe.webp';
+import propChain from './assets/props/chain.webp';
+import propKatana from './assets/props/katana.webp';
+import propBottle from './assets/props/bottle.webp';
+import propWrench from './assets/props/wrench.webp';
+import propCone from './assets/props/cone.webp';
+import propTrashcan from './assets/props/trashcan.webp';
+import propBox from './assets/props/box.webp';
+import propFood from './assets/props/food.webp';
+import propSoda from './assets/props/soda.webp';
+import propMedkit from './assets/props/medkit.webp';
+import propCrowbar from './assets/props/crowbar.webp';
+import propBrick from './assets/props/brick.webp';
+import runKai from './assets/run/kai.webp';
+import runSpike from './assets/run/spike.webp';
+import runCobra from './assets/run/cobra.webp';
+import runVex from './assets/run/vex.webp';
+import runGorate from './assets/run/gorate.webp';
+import runBruno from './assets/run/bruno.webp';
+import runWarden from './assets/run/warden.webp';
+import runCutter from './assets/run/cutter.webp';
+import kaiWeaponsB from './assets/weapons/kai-b.webp';
+import kaiWeaponsA from './assets/weapons/kai-a.webp';
+import kaiWeaponsC from './assets/weapons/kai-c.webp';
+import vexWeaponsB from './assets/weapons/vex-b.webp';
+import vexWeaponsA from './assets/weapons/vex-a.webp';
+import vexWeaponsC from './assets/weapons/vex-c.webp';
+import portKai from './assets/portraits/kai.webp';
+import portSpike from './assets/portraits/spike.webp';
+import portCobra from './assets/portraits/cobra.webp';
+import portGorate from './assets/portraits/gorate.webp';
+import portVex from './assets/portraits/vex.webp';
+import portBruno from './assets/portraits/bruno.webp';
+import portWarden from './assets/portraits/warden.webp';
+import portCutter from './assets/portraits/cutter.webp';
+import portLandlord from './assets/portraits/landlord.webp';
+import armedSpike from './assets/armed/spike.webp';
+import armedCobra from './assets/armed/cobra.webp';
+import armedVex from './assets/armed/vex.webp';
+import armedGorate from './assets/armed/gorate.webp';
+import armedBruno from './assets/armed/bruno.webp';
+import armedWarden from './assets/armed/warden.webp';
+import armedRunKai from './assets/armed-run/kai.webp';
+import armedRunSpike from './assets/armed-run/spike.webp';
+import armedRunCobra from './assets/armed-run/cobra.webp';
+import armedRunGorate from './assets/armed-run/gorate.webp';
+import armedRunBruno from './assets/armed-run/bruno.webp';
+import armedRunVex from './assets/armed-run/vex.webp';
+import armedRunWarden from './assets/armed-run/warden.webp';
 const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,vex:portVex,bruno:portBruno,warden:portWarden,cutter:portCutter,landlord:portLandlord};
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
@@ -103,7 +103,7 @@ if(canvas.addEventListener)canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault(); bootFail('Grafis (WebGL) terputus — memori HP penuh. Tutup tab lain lalu coba lagi.');
 });
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x12121c);
+scene.background = new THREE.Color(0x1b1e33); // never pure black, even pre-texture
 const camera = new THREE.OrthographicCamera(0,W,H,0,-10,10);
 camera.position.z = 5;
 
@@ -293,11 +293,80 @@ atlasTex.generateMipmaps = false; atlasTex.colorSpace = THREE.SRGBColorSpace;
 // Now each source is a placeholder until ensure() is called for the stage/
 // character/prop actually on screen; failures keep the placeholder and the
 // game keeps running instead of dying on a black screen.
-const _phCv=document.createElement('canvas'); _phCv.width=_phCv.height=2;
-try{ const c=_phCv.getContext('2d'); c.fillStyle='rgba(0,0,0,0)'; c.fillRect(0,0,2,2); }catch(e){}
+// v74: placeholders are VISIBLE art, never transparent/black. The v73
+// transparent placeholder + 12s boot cap let gameplay start on a slow
+// phone while ~10MB of PNGs were still downloading: HUD/marker/shadow
+// rendered over a black void. Now assets are WebP (~6x smaller), the
+// boot gate waits for essentials, loads are queued+retried, and if a
+// texture is ever late the player sees a painted stand-in, not black.
+function _silhouette(c,x,y,w,h,col){
+  c.fillStyle=col;
+  c.beginPath(); c.arc(x+w/2,y+h*.14,w*.17,0,7); c.fill(); // head
+  c.fillRect(x+w*.3,y+h*.3,w*.4,h*.38); // torso
+  c.fillRect(x+w*.08,y+h*.32,w*.2,h*.34); c.fillRect(x+w*.72,y+h*.32,w*.2,h*.34); // arms
+  c.fillRect(x+w*.32,y+h*.68,w*.15,h*.3); c.fillRect(x+w*.53,y+h*.68,w*.15,h*.3); // legs
+}
+function makePlaceholder(kind,W,H,phCols){
+  // EXACT real-image size is mandatory: three.js allocates immutable
+  // texStorage2D at placeholder size, and a different-sized image can
+  // never upload into it (GL silently keeps the placeholder forever).
+  // That was the v73 black world: 2x2 transparent placeholder rendered
+  // at title, real sheets could never replace it on a slow phone.
+  const cv=document.createElement('canvas');
+  cv.width=W||512; cv.height=H||512;
+  try{
+    const c=cv.getContext('2d');
+    const sx=cv.width/640, sy=cv.height/360;
+    if(kind==='bg'){
+      c.scale(sx,sy);
+      const sky=['#232a52','#1d2347','#171c3a','#12162e'];
+      sky.forEach((col,i)=>{ c.fillStyle=col; c.fillRect(0,i*62,640,62); });
+      c.fillStyle='#e8e0d0'; c.beginPath(); c.arc(520,64,30,0,7); c.fill();
+      c.fillStyle='#1d2347'; c.beginPath(); c.arc(536,54,26,0,7); c.fill();
+      for(let x=0;x<640;x+=52){ const h=70+((x*37)%90);
+        c.fillStyle='#141830'; c.fillRect(x,262-h,46,h);
+        c.fillStyle='#d8a43c';
+        for(let wy=270-h;wy<248;wy+=16)for(let wx=x+7;wx<x+38;wx+=14)
+          if((wx*wy)%3)c.fillRect(wx,wy,6,8); }
+      c.fillStyle='#33334a'; c.fillRect(0,262,640,98);
+      c.fillStyle='#565668'; c.fillRect(0,262,640,5);
+      c.fillStyle='#26263a'; for(let x=0;x<640;x+=64)c.fillRect(x,262,4,98);
+    } else if(kind==='prop'){
+      c.scale(cv.width/128,cv.height/128);
+      c.fillStyle='#8a5f36'; c.fillRect(18,30,92,84);
+      c.fillStyle='#6e4a2f'; c.fillRect(18,30,92,12); c.fillRect(18,102,92,12);
+      c.fillRect(58,30,12,84); c.strokeStyle='#3a2812'; c.lineWidth=5;
+      c.strokeRect(20,32,88,80);
+    } else {
+      // sheet 4x4 / strip 2 rows / armed 4x1: one silhouette per cell so
+      // any UV slice shows a figure, whatever frame is requested
+      const cols=phCols||4, rows=kind==='sheet'?4:kind==='strip'?2:1;
+      const cw=cv.width/cols, ch=cv.height/rows;
+      for(let r=0;r<rows;r++)for(let col=0;col<cols;col++)
+        _silhouette(c,col*cw+cw*.11,r*ch+ch*.06,cw*.78,ch*.89,(r+col)%2?'#c03030':'#d8a43c');
+    }
+  }catch(e){}
+  return cv;
+}
+const _placeholders={};
+function placeholderFor(kind,w,h,cols){
+  const key=(kind||'sheet')+'_'+w+'x'+h+'_'+(cols||4);
+  if(!_placeholders[key])_placeholders[key]=makePlaceholder(kind||'sheet',w,h,cols);
+  return _placeholders[key];
+}
 const lazyStats={started:0,loaded:0,failed:0};
-function lazyTexture(src){
-  const base=new THREE.CanvasTexture(_phCv);
+// limited-concurrency queue: 30 parallel large-image decodes on a phone
+// spike memory and fail silently; 4 at a time lands reliably
+let _loadActive=0; const _loadQueue=[];
+function _pumpQueue(){
+  while(_loadActive<4&&_loadQueue.length){
+    const job=_loadQueue.shift(); _loadActive++;
+    job().then(()=>{ _loadActive--; _pumpQueue(); },
+               ()=>{ _loadActive--; _pumpQueue(); });
+  }
+}
+function lazyTexture(src,phKind,phW,phH,phCols){
+  const base=new THREE.CanvasTexture(placeholderFor(phKind,phW,phH,phCols));
   base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
   base.minFilter=THREE.LinearFilter; base.generateMipmaps=false;
   const lazy={src,base,clones:[],started:false,loaded:false,failed:false,promise:null,
@@ -308,13 +377,26 @@ function lazyTexture(src){
       lazy.started=true; lazyStats.started++;
       if(!src||typeof Image==='undefined'){ lazy.loaded=true; lazyStats.loaded++; lazy.promise=Promise.resolve(true); return lazy.promise; }
       lazy.promise=new Promise(resolve=>{
-        const img=new Image(); img.decoding='async';
-        img.onload=()=>{ lazy.loaded=true; lazyStats.loaded++;
-          base.image=img; base.needsUpdate=true;
-          for(const t of lazy.clones){ t.image=img; t.needsUpdate=true; }
-          resolve(true); };
-        img.onerror=()=>{ lazy.failed=true; lazyStats.failed++; resolve(false); }; // placeholder stays, game continues
-        img.src=src;
+        let attempts=0;
+        const attempt=()=>new Promise(done=>{
+          attempts++;
+          const img=new Image(); img.decoding='async';
+          img.onload=()=>{
+            const apply=()=>{ lazy.loaded=true; lazyStats.loaded++;
+              // dispose first: frees immutable texStorage allocated at
+              // placeholder size so the real image reallocates cleanly
+              base.image=img; if(base.dispose)base.dispose(); base.needsUpdate=true;
+              for(const t of lazy.clones){ t.image=img; if(t.dispose)t.dispose(); t.needsUpdate=true; }
+              resolve(true); done(); };
+            if(img.decode)img.decode().then(apply,apply); else apply();
+          };
+          img.onerror=()=>{
+            if(attempts<3){ setTimeout(()=>{ _loadQueue.push(attempt); _pumpQueue(); done(); },450*attempts); }
+            else{ lazy.failed=true; lazyStats.failed++; resolve(false); done(); } // visible placeholder stays
+          };
+          img.src=attempts>1?src+(src.includes('?')?'&':'?')+'r='+attempts:src;
+        });
+        _loadQueue.push(attempt); _pumpQueue();
       });
       return lazy.promise;
     }};
@@ -339,7 +421,7 @@ const SHEET_SRC={kai:sheetKai,spike:sheetSpike,cobra:sheetCobra,gorate:sheetGora
   warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord,vex:sheetVex,bruno:sheetBruno};
 const CHAR_H={kai:62,spike:63,cobra:61,gorate:72,warden:80,cutter:68,landlord:88,vex:63,bruno:70};
 const sheetTex={};
-for(const [name,src] of Object.entries(SHEET_SRC)) sheetTex[name]=lazyTexture(src);
+for(const [name,src] of Object.entries(SHEET_SRC)) sheetTex[name]=lazyTexture(src,'sheet',1024,1024);
 const POSE_CELL={punch1:3,punch2:4,punch3:5,kick:6,jump:7,hurt:8,down:9,windup:10,
   swing:11,block:12,dash:13,special:14,grab:15,throw:15};
 function poseCell(pose){
@@ -363,13 +445,16 @@ const RUN_SRC={kai:runKai,spike:runSpike,cobra:runCobra,vex:runVex,gorate:runGor
 // Actual figure counts in the generated sheets (repacked into uniform
 // 288x256 cells by scripts/repack-run-sheets.py). These are NOT all 8:
 // slicing spike's 11 figures as 8 frames cut bodies in half.
+// v74: strips repacked into 2 rows (scripts/optimize-assets.py) so no
+// texture exceeds 2560px — 4224px strips exceed many mobile GPUs'
+// 4096 MAX_TEXTURE_SIZE and could never render there.
 const RUN_FRAMES={kai:8,spike:11,cobra:9,vex:10,gorate:9,bruno:9,warden:9,cutter:9};
 const runPools={}, runTex={};
 for(const [kind,src] of Object.entries(RUN_SRC)){
-  const base=lazyTexture(src); runTex[kind]=base;
+  const base=lazyTexture(src,'strip',Math.ceil(RUN_FRAMES[kind]/2)*288,512,Math.ceil(RUN_FRAMES[kind]/2)); runTex[kind]=base;
   runPools[kind]=[];
   for(let i=0;i<6;i++){
-    const tex=base.cloneTex(); tex.repeat.set(1/RUN_FRAMES[kind],1);
+    const tex=base.cloneTex(); tex.repeat.set(1/Math.ceil(RUN_FRAMES[kind]/2),.5);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -385,10 +470,10 @@ const ARMED_RUN_SRC={kai:armedRunKai,spike:armedRunSpike,cobra:armedRunCobra,
 const ARMED_RUN_FRAMES={kai:8,spike:11,cobra:9,gorate:9,bruno:9,vex:10,warden:9};
 const armedRunPools={}, armedRunTex={};
 for(const [kind,src] of Object.entries(ARMED_RUN_SRC)){
-  const base=lazyTexture(src); armedRunTex[kind]=base;
+  const base=lazyTexture(src,'strip',Math.ceil(ARMED_RUN_FRAMES[kind]/2)*384,512,Math.ceil(ARMED_RUN_FRAMES[kind]/2)); armedRunTex[kind]=base;
   armedRunPools[kind]=[];
   for(let i=0;i<6;i++){
-    const tex=base.cloneTex(); tex.repeat.set(1/ARMED_RUN_FRAMES[kind],1);
+    const tex=base.cloneTex(); tex.repeat.set(1/Math.ceil(ARMED_RUN_FRAMES[kind]/2),.5);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -401,7 +486,7 @@ const kaiWeaponPool=[];
 const weaponTex={};
 for(const [src,heroKind] of [[kaiWeaponsB,'kai'],[kaiWeaponsA,'kai'],[kaiWeaponsC,'kai'],[vexWeaponsB,'vex'],[vexWeaponsA,'vex'],[vexWeaponsC,'vex']]){
   const sheetName=(src===kaiWeaponsB||src===vexWeaponsB)?'b':(src===kaiWeaponsA||src===vexWeaponsA)?'a':'c';
-  const base=lazyTexture(src); weaponTex[heroKind+sheetName]=base;
+  const base=lazyTexture(src,'sheet',1024,1024); weaponTex[heroKind+sheetName]=base;
   for(let i=0;i<3;i++){
     const tex=base.cloneTex(); tex.repeat.set(.248,.248);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
@@ -413,7 +498,7 @@ let kaiWeaponIdx=0;
 const ARMED_SRC={spike:armedSpike,cobra:armedCobra,vex:armedVex,gorate:armedGorate,bruno:armedBruno,warden:armedWarden};
 const armedPools={}, armedTex={};
 for(const [kind,src] of Object.entries(ARMED_SRC)){
-  const base=lazyTexture(src); armedTex[kind]=base;
+  const base=lazyTexture(src,'armed',1024,256); armedTex[kind]=base;
   armedPools[kind]=[];
   for(let i=0;i<5;i++){
     const tex=base.cloneTex(); tex.repeat.set(.248,.992);
@@ -488,7 +573,8 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const spr=pool[idx];
     const nFrames=armed?ARMED_RUN_FRAMES[kind]:(RUN_FRAMES[kind]||8);
     const frame=Math.floor(walkT*1.5)%nFrames;
-    spr.tex.offset.set(frame/nFrames,0); spr.tex.needsUpdate=true;
+    const cols=Math.ceil(nFrames/2); // 2-row repack: top row v=.5, bottom v=0
+    spr.tex.offset.set((frame%cols)/cols,frame<cols?.5:0); spr.tex.needsUpdate=true;
     const h=CHAR_H[kind]||64;
     // body bob synced to the stride so the run reads as weight shifting,
     // not a cutout gliding; the held-weapon prop uses the same phase
@@ -522,7 +608,11 @@ const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chai
 const PROP_H={barrel:34,crate:24,bat:30,pipe:30,chain:20,katana:34,bottle:15,wrench:22,cone:26,
   trashcan:32,box:28,food:16,soda:13,medkit:17,crowbar:30,brick:16};
 const propTex={};
-for(const [name,src] of Object.entries(PROP_SRC)) propTex[name]=lazyTexture(src);
+const PROP_DIMS={barrel:[157,235],crate:[206,212],bat:[246,48],pipe:[238,64],chain:[235,240],
+  katana:[256,53],bottle:[256,240],wrench:[250,95],cone:[207,233],trashcan:[198,232],
+  box:[218,249],food:[219,131],soda:[102,193],medkit:[229,132],crowbar:[256,75],brick:[232,135]};
+for(const [name,src] of Object.entries(PROP_SRC))
+  propTex[name]=lazyTexture(src,'prop',...(PROP_DIMS[name]||[256,256]));
 const propPools={};
 for(const name of Object.keys(PROP_SRC)){
   propPools[name]=[];
@@ -660,7 +750,8 @@ function bgTexture(kind, layer){
   return t;
 }
 const BG_IMAGES=[bgRooftop,bgAlley,bgWarehouse,bgSubway,bgDojo];
-const bgLazy=BG_IMAGES.map(src=>{ const l=lazyTexture(src); l.base.wrapS=THREE.RepeatWrapping; return l; });
+const BG_DIMS=[[1600,900],[1600,800],[1600,900],[1600,900],[1600,900]];
+const bgLazy=BG_IMAGES.map((src,i)=>{ const l=lazyTexture(src,'bg',...BG_DIMS[i]); l.base.wrapS=THREE.RepeatWrapping; return l; });
 const bgImageTex=bgLazy.map(l=>l.base);
 function setPortrait(el,kind){
   if(!el||!el.dataset||el.dataset.kind===kind)return;
@@ -1058,6 +1149,14 @@ function startStage(idx){
     {x:430,y:34,hp:16,dead:false,kind:'cone'},{x:820,y:34,hp:16,dead:false,kind:'cone'}];
   Object.assign(player,{x:70,y:44,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
   setStageBg(st.bg);
+  // warm this stage's cast + boss through the load queue (placeholders
+  // are visible art if anything is still late, never black)
+  for(const k of new Set([...st.waves.flat(),st.boss])){
+    if(sheetTex[k])sheetTex[k].ensure();
+    if(runTex[k])runTex[k].ensure();
+    if(armedRunTex[k])armedRunTex[k].ensure();
+    if(armedTex[k])armedTex[k].ensure();
+  }
   G.bossCardT=0; $('boss-card').style.display='none';
   $('boss-bar-wrap').style.display='none';
   $('wave-label').textContent=st.name;
@@ -1730,7 +1829,10 @@ function loop(now){
     if(pressed.Digit1)selectHero('kai');
     if(pressed.Digit2)selectHero('vex');
   }
-  if(pressed.Enter&&(G.mode==='title'||G.mode==='over'||G.mode==='win')){ delete pressed.Enter; startGame(); }
+  if(pressed.Enter&&(G.mode==='title'||G.mode==='over'||G.mode==='win')){
+    delete pressed.Enter;
+    if(essentialDone)startGame(); // gate: no black texture-less gameplay while essentials download
+  }
   if(pressed.KeyM){ muted=!muted; if(muted)stopDub(); updateMusic(); showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
   if(pressed.Backquote) G.debug=!G.debug;
   if((pressed.Escape||pressed.KeyP)&&G.mode==='play') togglePause();
@@ -1752,12 +1854,17 @@ requestAnimationFrame(loop);
 window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,MUSIC_TRACKS,MUSIC_BOSS,desiredMusicKey,updateMusic,togglePause,setPaused,showMsg,
   get muted(){return muted}, get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
-  bootState:()=>({started:lazyStats.started,loaded:lazyStats.loaded,failed:lazyStats.failed,essentialDone}),
+  bootState:()=>({started:lazyStats.started,loaded:lazyStats.loaded,failed:lazyStats.failed,essentialDone,
+    tex:{bg0:[bgLazy[0].loaded,bgLazy[0].base.image&&bgLazy[0].base.image.width],
+      kaiSheet:[sheetTex.kai.loaded,sheetTex.kai.base.image&&sheetTex.kai.base.image.width],
+      kaiRun:[runTex.kai.loaded,runTex.kai.base.image&&runTex.kai.base.image.width],
+      spikeArmedRun:[armedRunTex.spike.loaded,armedRunTex.spike.base.image&&armedRunTex.spike.base.image.width]}}),
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
-// ---------- boot: preload ONLY stage-1 essentials, with real progress ----------
-// Everything else (later stages/bosses/weapons, all dub, all music) loads
-// lazily on first use. Loading screen hides when essentials land, when they
-// fail (placeholder art, game still runs), or after a 12s slow-network cap.
+// ---------- boot: preload ONLY wave-1 essentials, with real progress ----------
+// v74: NO time cap. The v73 12s cap released the loading screen into a
+// black, texture-less game on slow phones. Essentials are now ~0.8MB of
+// WebP and the gate simply waits for them (failures resolve too, with a
+// visible placeholder). Everything else loads lazily in the background.
 let essentialDone=false;
 {
   const cssImg=src=>new Promise(res=>{
@@ -1766,22 +1873,27 @@ let essentialDone=false;
   });
   const jobs=[
     ()=>bgLazy[0].ensure(),
-    ()=>cssImg(keyArt), ()=>cssImg(portKai), ()=>cssImg(portVex), ()=>cssImg(portSpike),
-    ...['kai','vex','spike','cobra','gorate'].flatMap(k=>[
-      ()=>sheetTex[k].ensure(), ()=>runTex[k].ensure(), ()=>armedRunTex[k].ensure(),
-      ...(armedTex[k]?[()=>armedTex[k].ensure()]:[])]),
-    ...['barrel','cone','trashcan','crate','box','bat','wrench','chain'].map(n=>()=>propTex[n].ensure()),
+    ()=>cssImg(portKai), ()=>cssImg(portVex), ()=>cssImg(portSpike),
+    ()=>sheetTex.kai.ensure(), ()=>runTex.kai.ensure(), ()=>armedRunTex.kai.ensure(),
+    ()=>sheetTex.spike.ensure(), ()=>runTex.spike.ensure(),
+    ()=>armedTex.spike.ensure(), ()=>armedRunTex.spike.ensure(),
+    ...['barrel','cone','trashcan','crate','box','bat','chain','wrench'].map(n=>()=>propTex[n].ensure()),
   ];
   let done=0;
   bootProgress(25,'MEMUAT STAGE 1… 0/'+jobs.length);
-  const all=Promise.all(jobs.map(j=>Promise.resolve().then(j).catch(()=>false).then(ok=>{
+  Promise.all(jobs.map(j=>Promise.resolve().then(j).catch(()=>false).then(ok=>{
     done++; bootProgress(25+Math.round(done/jobs.length*70),'MEMUAT STAGE 1… '+done+'/'+jobs.length);
     return ok;
-  })));
-  const cap=new Promise(res=>setTimeout(()=>res('timeout'),12000));
-  Promise.race([all,cap]).then(()=>{
+  }))).then(()=>{
     essentialDone=true;
     try{ if(typeof window!=='undefined'&&window.__bootReady)window.__bootReady(); }catch(e){}
+    // background warm-up for waves 2-4 + hero Vex, through the same queue
+    for(const k of ['vex','cobra','gorate']){
+      sheetTex[k].ensure(); runTex[k].ensure();
+      if(armedRunTex[k])armedRunTex[k].ensure();
+      if(armedTex[k])armedTex[k].ensure();
+    }
+    cssImg(keyArt);
   });
 }
 // playtest params: ?play=1&stage=0&boss=1&debug=1

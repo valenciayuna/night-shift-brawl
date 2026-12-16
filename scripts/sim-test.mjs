@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const el = () => ({ style:{}, classList:{add(){},remove(){},toggle(){}}, parentElement:{style:{}}, textContent:'', innerHTML:'', width:0, height:0,
   getContext:()=>ctxStub });
 const ctxStub = { fillStyle:'', imageSmoothingEnabled:false,
-  fillRect(){}, createRadialGradient:()=>({addColorStop(){}}), beginPath(){}, ellipse(){}, arc(){}, fill(){}, moveTo(){}, lineTo(){}, closePath(){}, stroke(){}, save(){}, restore(){}, translate(){}, scale(){} };
+  fillRect(){}, strokeRect(){}, createRadialGradient:()=>({addColorStop(){}}), beginPath(){}, ellipse(){}, arc(){}, fill(){}, moveTo(){}, lineTo(){}, closePath(){}, stroke(){}, save(){}, restore(){}, translate(){}, scale(){} };
 const elements = {};
 let rafCb = null; const keyHandlers = {};
 class Tex { constructor(){ this.repeat={set(){}}; this.offset={set(){}}; } clone(){ return new Tex(); } dispose(){} }
@@ -580,4 +580,34 @@ console.log('ALL SIM TESTS PASSED');
   const bs=game.bootState();
   assert(bs.started>0&&bs.loaded>0,'v73 essential textures started/loaded ('+bs.loaded+'/'+bs.started+')');
   console.log('ok - v73 boot/lazy asserts');
+}
+
+// v74: portrait-mobile black world — visible placeholders, boot gate, WebP, 2-row run sheets
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const index=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert(!main.includes("fillStyle='rgba(0,0,0,0)'"),'v74 placeholder is not transparent');
+  assert(main.includes('function makePlaceholder')&&main.includes('_silhouette'),
+    'v74 visible silhouette/painted placeholders, never black');
+  assert(!main.includes('12000')&&!main.includes('Promise.race'),
+    'v74 no boot time cap releasing into texture-less gameplay');
+  assert(main.includes('if(essentialDone)startGame()'),'v74 start gated until essentials land');
+  assert(index.includes('Jaringan lambat')&&!index.includes("bootFail('Loading terlalu lama"),
+    'v74 slow network keeps loading screen with message');
+  assert((main.match(/\.webp'/g)||[]).length>=60&&!main.includes(".png'")&&!main.includes(".jpg'"),
+    'v74 all imported images are WebP (~6x smaller than PNG)');
+  assert(main.includes('Math.ceil(RUN_FRAMES[kind]/2)')&&main.includes('frame<cols?.5:0'),
+    'v74 run sheets 2-row repack, no texture over mobile MAX_TEXTURE_SIZE');
+  assert(main.includes('_loadQueue')&&main.includes('attempts<3'),
+    'v74 texture loads queued (max 4) with retries');
+  for(const f of ['assets/bg-rooftop.webp','assets/sprites/kai.webp','assets/run/kai.webp',
+                  'assets/armed-run/spike.webp','assets/armed/spike.webp','assets/props/barrel.webp']){
+    const file=new URL('../src/'+f,import.meta.url);
+    assert(fs.existsSync(file)&&fs.statSync(file).size>1000,'v74 webp asset exists '+f);
+  }
+  const bs=game.bootState();
+  assert(bs.essentialDone===true||bs.loaded>0,'v74 essentials resolve (done='+bs.essentialDone+')');
+  assert(main.includes('immutable')&&main.includes('base.dispose()'),
+    'v74 exact-size placeholders + GPU dispose on load (texStorage lock fix)');
+  console.log('ok - v74 portrait black-world asserts');
 }
