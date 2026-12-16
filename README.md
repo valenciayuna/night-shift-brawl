@@ -54,3 +54,10 @@ npx opengame check . --build --json
 
 Genre jam: Action & adventure (`action-adventure`).
 Playtest: https://valenciayuna.github.io/night-shift-brawl/
+
+
+## Story, dub & music (v63)
+
+- Animated cinematic dialogue (letterbox, living portraits: bob/blink/talking mouth/expressions) at every stage intro, mid-stage, boss intro, stage clear, and ending — separate Kai and Vex storylines.
+- English voice dub for all 94 dialogue lines, distinct voice per character, Indonesian subtitles with English line below. Toggle with **N** or the DUB EN button; **M** mutes all sound.
+- Per-stage synth music themes (rooftop/alley/warehouse/station/dojo) plus an intense boss theme, ducked under dialogue.

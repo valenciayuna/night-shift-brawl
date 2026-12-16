@@ -169,3 +169,40 @@ body.touch:not(.playing) #pause-btn{display:none}
  padding:.35em 0 .45em;justify-content:flex-start;pointer-events:none;z-index:9}
 #boss-card-sub{font-size:.8em}
 #boss-card-name{font-size:2.6em;line-height:1}
+
+/* v63: cinematic animated story dialogue */
+#dlg-bars{position:absolute;inset:0;z-index:39;pointer-events:none;display:none}
+#dlg-bars.on{display:block}
+.dlg-bar{position:absolute;left:0;right:0;height:7%;background:#000;transition:transform .35s ease}
+.dlg-bar.top{top:0;transform:translateY(-100%)}
+.dlg-bar.bottom{bottom:0;transform:translateY(100%)}
+#dlg-bars.on .dlg-bar{transform:translateY(0)}
+#dialogue{bottom:8.5%;background:linear-gradient(180deg,rgba(10,12,28,.94),rgba(5,6,16,.96));
+ box-shadow:0 10px 34px rgba(0,0,0,.65),inset 0 0 0 1px rgba(216,164,60,.35)}
+#dlg-portrait-wrap{position:relative;width:92px;height:92px;flex:0 0 92px;overflow:hidden;
+ border:2px solid #e8e0d0;border-radius:4px;animation:dlg-bob 1.6s ease-in-out infinite}
+#dlg-portrait{width:100%;height:100%;border:none;animation:none;transition:transform .25s ease}
+@keyframes dlg-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+#dlg-eyelid{position:absolute;left:18%;right:18%;top:26%;height:0;background:rgba(20,14,10,.85);
+ border-radius:0 0 50% 50%;animation:dlg-blink 3.4s infinite;pointer-events:none}
+@keyframes dlg-blink{0%,92%,100%{height:0}95%{height:9%}98%{height:0}}
+#dlg-mouth{position:absolute;left:50%;bottom:16%;width:16%;height:3px;margin-left:-8%;
+ background:rgba(40,16,12,.9);border-radius:50%;transform-origin:center;pointer-events:none}
+#dialogue.speaking #dlg-mouth{animation:dlg-talk .16s ease-in-out infinite alternate}
+@keyframes dlg-talk{from{height:2px;transform:scaleX(.75)}to{height:8px;transform:scaleX(1.15)}}
+#dialogue.expr-angry #dlg-portrait{transform:scale(1.07) rotate(-1.2deg)}
+#dialogue.expr-angry #dlg-portrait-wrap{animation:dlg-shake .18s linear infinite}
+@keyframes dlg-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+#dialogue.expr-happy #dlg-portrait-wrap{animation:dlg-happy .5s ease-in-out infinite}
+@keyframes dlg-happy{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#dialogue.expr-sad #dlg-portrait{transform:scale(1.03) translateY(3px);filter:saturate(.65) brightness(.88)}
+#dialogue.expr-shock #dlg-portrait{transform:scale(1.12)}
+#dialogue.expr-hurt #dlg-portrait{transform:rotate(2deg) translateY(2px);filter:saturate(.5) brightness(.8)}
+#dialogue.expr-smug #dlg-portrait{transform:scale(1.05) rotate(.8deg)}
+#dlg-name{display:inline-block;background:#c03030;color:#fff;padding:.08em .55em;transform:skewX(-8deg);
+ box-shadow:3px 3px 0 #12121c;animation:dlg-name-in .25s ease-out}
+@keyframes dlg-name-in{from{transform:skewX(-8deg) translateX(-16px);opacity:0}to{transform:skewX(-8deg);opacity:1}}
+#dlg-en{color:#9fb4d8;font-size:.82em;font-style:italic;min-height:1em}
+#dlg-dub{pointer-events:auto;cursor:pointer;background:#12121c;color:#9fb4d8;border:2px solid #4a4a58;
+ font:bold .82em "Courier New",monospace;letter-spacing:.1em;padding:.35em .7em}
+#dlg-dub.off{opacity:.45;text-decoration:line-through}

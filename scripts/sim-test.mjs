@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const el = () => ({ style:{}, parentElement:{style:{}}, textContent:'', innerHTML:'', width:0, height:0,
+const el = () => ({ style:{}, classList:{add(){},remove(){},toggle(){}}, parentElement:{style:{}}, textContent:'', innerHTML:'', width:0, height:0,
   getContext:()=>ctxStub });
 const ctxStub = { fillStyle:'', imageSmoothingEnabled:false,
   fillRect(){}, createRadialGradient:()=>({addColorStop(){}}), beginPath(){}, ellipse(){}, arc(){}, fill(){}, moveTo(){}, lineTo(){}, closePath(){}, stroke(){}, save(){}, restore(){}, translate(){}, scale(){} };
@@ -43,7 +43,9 @@ const sandbox = {
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
-code = code.replace(/^import .*$/gm,'');
+code = code.replace(/^import .*$/gm,'').replace(/^const DUB_FILES=.*$/m,'');
+const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
+code = storyCode + '\nconst DUB_FILES={};\n' + code;
 code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
@@ -379,6 +381,8 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
   game.spawnBoss();
   assert(game.G.msgT===0&&sandbox.document.getElementById('message').style.opacity===0,
     'boss spawn clears WAVE banner (single boss banner)');
+  assert(game.dialogueActive(),'v63 boss dialogue opens at spawnBoss');
+  game.skipDialogue();
   assert(sandbox.document.getElementById('boss-card').style.display==='flex','boss banner shown');
   game.player.iframes=999;
   const bt0=game.G.timer;
@@ -400,3 +404,28 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
     'boss HP bar back after dialogue d='+sandbox.document.getElementById('boss-bar-wrap').style.display);
 }
 console.log('ALL SIM TESTS PASSED');
+
+// v63: story scenes complete, dub toggle, themes
+{
+  for(const hero of ['kai','vex']){
+    game.selectHero(hero);
+    for(let st=0;st<5;st++) for(const sc of ['intro','mid','boss','clear']){
+      const lines=game.sceneLines(sc,st);
+      assert(lines.length>=2, hero+' stage'+st+' '+sc+' dialogue lines='+lines.length);
+      assert(lines.every(l=>l[3]&&l[5]), hero+' stage'+st+' '+sc+' EN dub text+id');
+    }
+    assert(game.sceneLines('ending').length>=2, hero+' ending dialogue');
+  }
+  assert(game.THEMES.length===5 && game.BOSS_THEME.step<game.THEMES[4].step,'5 stage themes + faster boss theme');
+  game.selectHero('kai'); game.startGame(); frames(3);
+  assert(game.dialogueActive(),'v63 intro dialogue opens');
+  assert(sandbox.document.getElementById('dlg-en').textContent.length>5,'EN subtitle shown');
+  const before=game.toggleDub(); assert(before===false,'dub toggle off');
+  assert(game.toggleDub()===true,'dub toggle on');
+  game.skipDialogue(); frames(3);
+  // boss scene dialogue
+  game.spawnBoss(); frames(2);
+  assert(game.dialogueActive(),'boss intro dialogue opens');
+  game.skipDialogue(); frames(3);
+  console.log('ok - v63 story/dub/music asserts');
+}

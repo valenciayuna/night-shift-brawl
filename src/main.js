@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { SCENES } from './story.js';
+const DUB_FILES=import.meta.glob('./assets/dub/*.mp3',{eager:true,query:'?url',import:'default'});
 import bgRooftop from './assets/bg-rooftop.jpg';
 import bgAlley from './assets/bg-alley.jpg';
 import bgWarehouse from './assets/bg-warehouse.jpg';
@@ -671,14 +673,50 @@ function beep(freq,dur=.07,type='square',vol=.05,slide=0){
     o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);
   }catch(e){}
 }
-let musicStep=0;
-setInterval(()=>{ if(G.mode!=='play'||G.paused||muted||!audioCtx)return;
-  const bass=[55,55,65.4,55,49,49,73.4,82.4], lead=[220,0,261.6,329.6,0,293.7,220,0];
-  beep(bass[musicStep%8],.16,'triangle',.1);
-  if(lead[musicStep%8])beep(lead[musicStep%8],.12,'square',.03);
-  if(musicStep%2===0)beep(6000,.03,'square',.01);
+// per-stage synth themes: [tempo ms/step, bassline, lead, root mood]
+const THEMES=[
+ {step:178,bass:[55,0,55,65.4,55,0,82.4,73.4,55,0,55,65.4,98,0,82.4,73.4],
+  lead:[220,0,261.6,0,329.6,0,293.7,261.6,220,0,196,0,220,0,0,0]},          // rooftop: night groove
+ {step:158,bass:[49,49,0,49,58.3,0,49,0,43.7,43.7,0,43.7,65.4,0,58.3,0],
+  lead:[196,0,233.1,0,196,0,174.6,0,164.8,0,196,0,233.1,0,0,0]},           // alley: tense minor
+ {step:196,bass:[41.2,0,0,41.2,0,61.7,0,0,36.7,0,0,36.7,0,55,0,0],
+  lead:[164.8,0,0,196,0,0,146.8,0,130.8,0,0,164.8,0,0,0,0]},               // warehouse: heavy sparse
+ {step:146,bass:[73.4,0,73.4,0,87.3,0,73.4,0,65.4,0,65.4,0,98,0,87.3,0],
+  lead:[293.7,329.6,0,392,0,329.6,293.7,0,261.6,293.7,0,349.2,0,293.7,0,0]},// station: driving
+ {step:208,bass:[43.7,0,0,0,43.7,0,65.4,0,38.9,0,0,0,58.3,0,49,0],
+  lead:[174.6,0,0,261.6,0,233.1,0,0,174.6,0,0,196,0,0,0,0]},               // dojo: sparse taiko feel
+];
+const BOSS_THEME={step:132,bass:[36.7,36.7,43.7,36.7,36.7,51.9,49,43.7,36.7,36.7,43.7,36.7,65.4,61.7,51.9,49],
+ lead:[146.8,0,174.6,146.8,0,220,0,196,146.8,0,174.6,0,261.6,0,220,0]};
+let musicStep=0, musicTimer=null, musicThemeKey='';
+function noiseHit(dur=.04,vol=.02,hi=true){
+  if(muted||!audioCtx)return;
+  try{ const n=audioCtx.sampleRate*dur, buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),
+    d=buf.getChannelData(0); for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+    const src=audioCtx.createBufferSource(); src.buffer=buf;
+    const f=audioCtx.createBiquadFilter(); f.type=hi?'highpass':'lowpass'; f.frequency.value=hi?6000:400;
+    const g=audioCtx.createGain(); g.gain.value=vol*(typeof dialogueActive==='function'&&dialogueActive()?.35:1);
+    src.connect(f).connect(g).connect(audioCtx.destination); src.start(); }catch(e){}
+}
+function musicTick(){
+  if(G.mode!=='play'||G.paused||muted||!audioCtx)return;
+  const boss=enemies.some(e=>!e.dead&&TYPES[e.type]?.boss);
+  const th=boss?BOSS_THEME:THEMES[G.stage]||THEMES[0];
+  const key=(boss?'boss':G.stage)+''; 
+  if(key!==musicThemeKey){ musicThemeKey=key; musicStep=0; restartMusicTimer(th.step); }
+  const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.32:1;
+  if(th.bass[i])beep(th.bass[i],.22,'triangle',.11*duck);
+  if(th.lead[i])beep(th.lead[i],.15,'square',.028*duck);
+  if(i%4===0)noiseHit(.09,.05*duck,false);          // kick thump
+  if(i%4===2)noiseHit(.05,.035*duck,false);         // snare-ish
+  if(i%2===1)noiseHit(.03,.012*duck,true);          // hat
   musicStep++;
-},190);
+}
+function restartMusicTimer(step){
+  if(musicTimer)clearInterval(musicTimer);
+  musicTimer=setInterval(musicTick,step);
+}
+restartMusicTimer(178);
 const SFX={
   punch:()=>beep(180,.06,'square',.06,-90), heavy:()=>beep(90,.14,'sawtooth',.09,-50),
   hurt:()=>beep(320,.09,'square',.05,-160), pickup:()=>{beep(660,.06,'square',.05);setTimeout(()=>beep(990,.08,'square',.05),60);},
@@ -805,6 +843,7 @@ function spawnWave(){
   });
   G.timer=99; G.lastClear=G.time;
   showMsg('WAVE '+(G.wave+1),1.1);
+  if(G.wave===2)showScene('mid'); // mid-stage story beat, fight freezes
 }
 function spawnBoss(){
   G.timer=99; G.lastClear=G.time;
@@ -815,43 +854,81 @@ function spawnBoss(){
   b.state='bossintro'; b.t=1.2;
   $('boss-card-name').textContent=TYPES[st.boss].name;
   $('boss-card').style.display='flex'; G.bossCardT=1.2; SFX.boss();
-  $('boss-bar-wrap').style.display=dialogueActive()?'none':'block'; $('boss-name').textContent=TYPES[st.boss].name;
+  $('boss-bar-wrap').style.display='none'; $('boss-name').textContent=TYPES[st.boss].name;
+  showScene('boss'); // boss intro dialogue; bossintro state waits behind it
 }
-const STORY=[
- [['kai','KAI','Balikin tas itu! Nasi gorengnya masih punya harga diri.'],['spike','SPIKE','Bos kami bilang isinya upeti malam.'],['kai','KAI','Bosmu perlu belajar baca label bekal.']],
- [['kai','KAI','Kalian menghadang kurir demi sekotak makan malam?'],['cobra','COBRA','Kami dibayar per pukulan. Makanannya bonus.'],['kai','KAI','Oke. Bonusnya kalian bungkus sendiri.']],
- [['warden','WARDEN','Aku cuma menyimpan barang sitaan. Jangan pukul orang lembur.'],['kai','KAI','Aku juga lembur. Bedanya, aku dibayar pakai tip.'],['warden','WARDEN','Kalau begitu tip ini: awas, Kai!']],
- [['kai','KAI','Mereka kabur naik kereta terakhir. Tentu saja.'],['cutter','CUTTER','Tiket atau alasan, kurir?'],['kai','KAI','Alasanku: bekal ini hampir jadi sarapan.']],
- [['landlord','THE LANDLORD','Kau mengejar satu tas sampai ke dojo. Memalukan.'],['kai','KAI','Ada telur setengah matang di dalamnya. Ini soal kehormatan.'],['landlord','THE LANDLORD','Mari selesaikan sebelum telurnya matang.']]];
-const STORY_VEX=[
- [['vex','VEX','Dulu aku yang jaga atap ini buat Lampu Padam. Sekarang aku yang bakar jalannya.'],['spike','SPIKE','Pengkhianat berani balik? Bos nyimpen buku utang keluargamu, Vex.'],['vex','VEX','Makanya aku datang. Buku itu pulang sama aku malam ini.']],
- [['vex','VEX','Gang ini dulu wilayahku. Tiap sudut aku hafal.'],['cobra','COBRA','Hafal juga cara kami ngeroyok pengkhianat?'],['vex','VEX','Hafal. Aku yang ngajarin. Sayang kalian murid lambat.']],
- [['warden','WARDEN','Vex. Barang sitaan dan buku utang ada di gudangku. Mau nego?'],['vex','VEX','Negosiasiku pakai katana, Warden. Kamu yang ngajarin dulu.'],['warden','WARDEN','Kalau begitu jangan salahkan gurumu.']],
- [['vex','VEX','Kereta terakhir. Landlord kabur bawa buku utang adikku.'],['cutter','CUTTER','Adikmu aman selama kamu nurut, Vex.'],['vex','VEX','Salah. Adikku aman kalau kamu tumbang.']],
- [['landlord','THE LANDLORD','Kau kembali, anak didikku. Utang keluarga tidak lunas pakai tinju.'],['vex','VEX','Bukan tinju. Ini surat pengunduran diri, kutulis di wajahmu.'],['landlord','THE LANDLORD','Mari lihat siapa yang masih berdiri saat lampu padam.']]];
-let dlgLines=[],dlgIdx=0,dlgChars=0,dlgTimer=null;
+// ---------- story dialogue: animated portraits + English dub ----------
+let dlgLines=[],dlgIdx=0,dlgChars=0,dlgTimer=null,dlgOnEnd=null,dlgSpeakerKind=null;
+let dubOn=true, dubAudio=null, audioUnlocked=false;
+function unlockAudio(){ audioUnlocked=true;
+  try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume(); }catch(e){} }
+addEventListener('pointerdown',unlockAudio);
+addEventListener('keydown',unlockAudio);
 function dialogueActive(){ return dlgIdx<dlgLines.length; }
-function showDialogue(idx){
-  dlgLines=(player.kind==='vex'?STORY_VEX:STORY)[idx]||[]; dlgIdx=0;
-  if(!dlgLines.length)return;
-  renderDialogue();
+function sceneLines(scene,stage=G.stage){
+  const hero=player.kind==='vex'?'vex':'kai';
+  if(scene==='ending')return SCENES[hero+'Ending']||[];
+  return SCENES[hero]?.[stage]?.[scene]||[];
+}
+function showScene(scene,onEnd=null,stage=G.stage){
+  const lines=sceneLines(scene,stage);
+  if(!lines.length){ if(onEnd)onEnd(); return false; }
+  dlgLines=lines; dlgIdx=0; dlgOnEnd=onEnd;
+  const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.add('on');
+  renderDialogue(); return true;
+}
+function showDialogue(idx){ return showScene('intro',null,idx); }
+function stopDub(){
+  if(dubAudio){ try{dubAudio.pause();}catch(e){} dubAudio=null; }
+  if(typeof speechSynthesis!=='undefined')try{speechSynthesis.cancel();}catch(e){}
+}
+function playDub(line){
+  stopDub();
+  if(!dubOn||muted||!audioUnlocked)return;
+  const [, , ,en,,id]=line;
+  const url=id&&DUB_FILES['./assets/dub/'+id+'.mp3'];
+  if(url&&typeof Audio!=='undefined'){
+    try{ dubAudio=new Audio(url); dubAudio.volume=.95;
+      const pr=dubAudio.play(); if(pr&&pr.catch)pr.catch(()=>speakFallback(en)); return;
+    }catch(e){}
+  }
+  speakFallback(en);
+}
+function speakFallback(en){
+  if(!dubOn||muted||typeof speechSynthesis==='undefined')return;
+  try{ const u=new SpeechSynthesisUtterance(en); u.lang='en-US';
+    u.pitch=dlgSpeakerKind==='vex'?1.25:dlgSpeakerKind==='landlord'?.6:.85; u.rate=1.02;
+    speechSynthesis.speak(u); }catch(e){}
+}
+function endDialogue(){
+  if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
+  stopDub();
+  const d=$('dialogue'); if(d){ d.style.display='none'; if(d.classList)d.classList.remove('speaking'); }
+  const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.remove('on');
+  dlgSpeakerKind=null;
+  const cb=dlgOnEnd; dlgOnEnd=null; if(cb)cb();
 }
 function renderDialogue(){
-  const [kind,name,text]=dlgLines[dlgIdx];
+  const line=dlgLines[dlgIdx]; if(!line)return;
+  const [kind,name,text,en,expr]=line;
+  dlgSpeakerKind=kind;
   const d=$('dialogue'); if(!d)return;
   d.style.display='flex';
-  // restart the slide-in animation for each speaker change
+  if(d.classList){ d.className='expr-'+(expr||'idle')+' speaking'; }
   d.style.animation='none'; void d.offsetWidth; d.style.animation='';
   $('dlg-portrait').style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
   $('dlg-name').textContent=name;
-  // typewriter reveal; first Enter/tap completes the line, second advances
+  const enEl=$('dlg-en'); if(enEl)enEl.textContent=en||'';
   dlgChars=0; $('dlg-text').textContent='';
   if(dlgTimer)clearInterval(dlgTimer);
   dlgTimer=setInterval(()=>{
     dlgChars++;
     $('dlg-text').textContent=text.slice(0,dlgChars);
-    if(dlgChars>=text.length){ clearInterval(dlgTimer); dlgTimer=null; }
+    if(dlgChars>=text.length){ clearInterval(dlgTimer); dlgTimer=null;
+      if(d.classList)d.classList.remove('speaking'); }
   },18);
+  playDub(line);
 }
 function advanceDialogue(){
   if(!dialogueActive())return;
@@ -859,26 +936,34 @@ function advanceDialogue(){
   if(dlgChars<text.length){
     dlgChars=text.length; $('dlg-text').textContent=text;
     if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
+    const d=$('dialogue'); if(d&&d.classList)d.classList.remove('speaking');
     return;
   }
   dlgIdx++;
-  if(!dialogueActive()){
-    if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
-    $('dialogue').style.display='none';
-  }
-  else renderDialogue();
+  if(!dialogueActive())endDialogue(); else renderDialogue();
 }
 function skipDialogue(){
   if(!dialogueActive())return;
   dlgIdx=dlgLines.length;
-  if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
-  $('dialogue').style.display='none';
+  endDialogue();
 }
-addEventListener('keydown',e=>{ if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space'))advanceDialogue(); });
+function toggleDub(){
+  dubOn=!dubOn; if(!dubOn)stopDub();
+  const b=$('dlg-dub'); if(b){ b.textContent=dubOn?'🔊 DUB EN':'🔇 DUB EN';
+    if(b.classList)b.classList.toggle('off',!dubOn); }
+  showMsg(dubOn?'DUB INGGRIS NYALA':'DUB MATI',.8);
+  return dubOn;
+}
+addEventListener('keydown',e=>{
+  if(e.code==='KeyN'){ toggleDub(); return; }
+  if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space'))advanceDialogue();
+});
 { const _dlg=typeof document!=='undefined'&&document.getElementById('dialogue');
   if(_dlg&&_dlg.addEventListener)_dlg.addEventListener('click',advanceDialogue);
   const _skip=typeof document!=='undefined'&&document.getElementById('dlg-skip');
-  if(_skip&&_skip.addEventListener)_skip.addEventListener('click',e=>{ e.stopPropagation(); skipDialogue(); }); }
+  if(_skip&&_skip.addEventListener)_skip.addEventListener('click',e=>{ e.stopPropagation(); skipDialogue(); });
+  const _dub=typeof document!=='undefined'&&document.getElementById('dlg-dub');
+  if(_dub&&_dub.addEventListener)_dub.addEventListener('click',e=>{ e.stopPropagation(); toggleDub(); }); }
 function startStage(idx){
   const st=STAGES[idx];
   G.stage=idx; G.wave=-1; G.camX=0; G.gateX=320; G.timer=99; G.bossSpawned=false; G.goArrow=false;
@@ -1338,9 +1423,12 @@ function updateWorld(dt){
   if(G.mode==='play'&&alive.length===0&&!player.dead){
     if(G.bossSpawned){
       G.clearT+=dt;
-      if(G.clearT>.9){ G.clearT=0; G.score+=1000; SFX.clear();
-        if(G.stage>=STAGES.length-1) gameOver(true);
-        else { showMsg('STAGE CLEAR!',1.6); startStage(G.stage+1); } }
+      if(G.clearT>.9){ G.clearT=0; G.score+=1000; SFX.clear(); G.bossSpawned=false;
+        const last=G.stage>=STAGES.length-1, stg=G.stage;
+        showScene('clear',()=>{
+          if(last)showScene('ending',()=>gameOver(true),stg);
+          else { showMsg('STAGE CLEAR!',1.6); startStage(stg+1); }
+        },stg); }
     } else if(player.x>=G.gateX-30||G.wave<0){ spawnWave(); }
     else G.goArrow=true;
   } else G.goArrow=false;
@@ -1565,7 +1653,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,showMsg,
+window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,showScene,sceneLines,toggleDub,SCENES,THEMES,BOSS_THEME,togglePause,setPaused,showMsg,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
