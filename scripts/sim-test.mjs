@@ -616,7 +616,7 @@ console.log('ALL SIM TESTS PASSED');
 {
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
-  assert(main.includes("noiseBurst(.09,.75,1100)")&&main.includes("thump(150,55,.11,.65)"),
+  assert(main.includes("noiseBurst(.1,.92,950)")&&main.includes("thump(160,52,.13,.82)"),
     'v75 punch SFX loud layered snap+thump (was 0.07-gain puff)');
   assert(main.includes('sfxGain.gain.value=.9')&&main.includes("addEventListener('touchstart',unlockAudio"),
     'v75 SFX master gain + touch audio unlock/resume');
@@ -650,4 +650,18 @@ console.log('ALL SIM TESTS PASSED');
   game.toMenu(); frames(3);
   assert(game.G.mode==='title'&&game.player.weapon===null,'v75 menu resets run state');
   console.log('ok - v75 punch-sfx/pickup/block/portrait asserts');
+}
+
+// v76: recorded-audio proof follow-up — limiter (weapon hit clipped at 1.0),
+// portrait poster background + dialogue grouped under the stage strip
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert(main.includes('createDynamicsCompressor')&&main.includes('comp.ratio.value=12'),
+    'v76 SFX limiter prevents clipping');
+  assert(main.includes("getElementById('wrap')")&&main.includes('rgba(7,7,13,.82)'),
+    'v76 portrait key-art poster behind stage/touch');
+  assert(css.includes('padding-top:13vh')&&css.includes('top:calc(13vh + 56.25vw + 18px)'),
+    'v76 portrait stage lowered, dialogue under stage');
+  console.log('ok - v76 limiter/portrait asserts');
 }

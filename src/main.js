@@ -776,6 +776,12 @@ document.getElementById('overlay').style.backgroundImage=
   `linear-gradient(180deg,rgba(10,10,18,.18),rgba(10,10,18,.86)),url(${keyArt})`;
 document.getElementById('overlay').style.backgroundSize='cover';
 document.getElementById('overlay').style.backgroundPosition='center';
+// v76 portrait: dimmed key art behind the stage strip + touch controls,
+// so the phone screen is a poster, not a black void around a thin strip
+{ const wrap=document.getElementById('wrap');
+  if(wrap&&wrap.style){ wrap.style.backgroundImage=
+    `linear-gradient(180deg,rgba(7,7,13,.82),rgba(7,7,13,.94)),url(${keyArt})`;
+    wrap.style.backgroundSize='cover'; wrap.style.backgroundPosition='center'; } }
 const bgLayers=[];
 for(let i=0;i<2;i++){
   const tex=i===0?bgImageTex[0]:bgTexture(0,i); tex.repeat.set(1,1);
@@ -866,7 +872,14 @@ setInterval(updateMusic,250);
 let sfxGain=null; const sfxStats={count:0,last:'',peak:0};
 function ensureSfxGain(){
   if(!audioCtx)return null;
-  if(!sfxGain){ sfxGain=audioCtx.createGain(); sfxGain.gain.value=.9; sfxGain.connect(audioCtx.destination); }
+  if(!sfxGain){ sfxGain=audioCtx.createGain(); sfxGain.gain.value=.9;
+    // v76 limiter: recorded weapon-hit peaked at 1.0 (clipping) — a fast
+    // compressor keeps impacts loud on phone speakers without distortion
+    try{ const comp=audioCtx.createDynamicsCompressor();
+      comp.threshold.value=-14; comp.knee.value=6; comp.ratio.value=12;
+      comp.attack.value=.002; comp.release.value=.12;
+      sfxGain.connect(comp); comp.connect(audioCtx.destination);
+    }catch(e){ sfxGain.connect(audioCtx.destination); } }
   return sfxGain;
 }
 function sfxCtx(){
@@ -915,7 +928,7 @@ function whoosh(vol=.22){
 }
 function perc(dur=.05,vol=.05,hi=true){ noiseBurst(dur,Math.min(.85,vol*7),hi?5200:900,hi?'highpass':'bandpass'); }
 const SFX={
-  punch:()=>{ sfxStats.last='punch'; noiseBurst(.09,.75,1100); thump(150,55,.11,.65); },
+  punch:()=>{ sfxStats.last='punch'; noiseBurst(.1,.92,950); thump(160,52,.13,.82); whoosh(.1); },
   kick:()=>{ sfxStats.last='kick'; noiseBurst(.11,.8,750); thump(115,42,.15,.8); },
   weapon:()=>{ sfxStats.last='weapon'; noiseBurst(.1,.85,2100); noiseBurst(.16,.5,4200,'highpass'); thump(180,60,.12,.6); },
   heavy:()=>{ sfxStats.last='heavy'; noiseBurst(.16,.9,650); thump(100,36,.2,.9); },

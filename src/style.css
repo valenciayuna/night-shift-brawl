@@ -231,7 +231,7 @@ body.dialogue-on #pause-btn{display:none!important}
 #combo{position:absolute;left:50%;right:auto;top:15%;transform:translateX(-50%);color:#d8a43c;font-weight:900;font-size:1.5em;text-shadow:2px 2px 0 #12121c;z-index:7;pointer-events:none}
 #dlg-mouth,#dlg-eyelid{display:none} /* generic overlay misplaced on most portraits */
 @media (orientation:portrait){
-  #wrap{align-items:flex-start;padding-top:7vh}
+  #wrap{align-items:flex-start;padding-top:13vh}
   #overlay{position:fixed;inset:0;z-index:60;gap:14px;padding:24px 16px}
   #title{font-size:52px}
   #subtitle{font-size:14px}
@@ -243,12 +243,12 @@ body.dialogue-on #pause-btn{display:none!important}
   #pause-overlay{position:fixed;inset:0;z-index:60;gap:16px;padding:24px}
   #pause-title{font-size:48px}
   #pause-controls{font-size:13px;line-height:1.9}
-  #dialogue{position:fixed;left:12px;right:12px;bottom:28px;z-index:70;padding:14px;gap:12px;max-height:none}
+  #dialogue{position:fixed;left:12px;right:12px;top:calc(13vh + 56.25vw + 18px);bottom:auto;z-index:70;padding:14px;gap:12px;max-height:none}
   #dlg-portrait-wrap{width:84px;height:84px;flex-basis:84px}
   #dlg-name{font-size:15px}
   #dlg-text{font-size:17px;line-height:1.45}
   #dlg-en{font-size:13px}
   #dlg-skip,#dlg-dub{font-size:13px;padding:8px 12px}
   #dlg-next{font-size:12px}
-  #boss-card{top:12vh}
+  #boss-card{top:13vh}
 }
