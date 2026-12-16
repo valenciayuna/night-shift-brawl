@@ -9,7 +9,7 @@
     "command": "npm run build",
     "output": "dist"
   },
-  "controls": "Panah: gerak · Z: pukul/ambil · X: tendang · C: lompat · Shift: dash · V: block · B: spesial · M: suara",
+  "controls": "Panah: gerak · Z: pukul · E: ambil senjata · X: tendang · C: lompat · Shift: dash · V: block · B: spesial · M: suara",
   "players": {
     "mode": "single"
   }

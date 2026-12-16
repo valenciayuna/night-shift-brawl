@@ -678,8 +678,7 @@ function spawnWave(){
   G.gateX = 320 + G.wave*300;
   const comp=st.waves[G.wave];
   comp.forEach((type,i)=>{
-    const side=i%2? -1:1;
-    spawnEnemy(type, clamp(player.x+side*rand(150,210),30,st.length-30), rand(34,72));
+    spawnEnemy(type, clamp(player.x+rand(170,240)+i*36,30,st.length-30), 38+i*14);
   });
   showMsg('WAVE '+(G.wave+1),1.1);
 }
@@ -716,7 +715,7 @@ function gameOver(win){
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML=win?'SHIFT<br/>SELESAI!':'GAME<br/>OVER';
   $('subtitle').textContent=(win?'KOTA AMAN MALAM INI. ':'KAI TUMBANG DI '+(STAGES[G.stage]?.name||'')+'. ')+'SKOR '+G.score;
-  $('controls').innerHTML='PANAH — GERAK &nbsp;·&nbsp; Z — PUKUL / AMBIL<br/>X — TENDANG &nbsp;·&nbsp; C — LOMPAT';
+  $('controls').innerHTML='PANAH — GERAK &nbsp;·&nbsp; Z — PUKUL &nbsp;·&nbsp; E — AMBIL SENJATA<br/>X — TENDANG &nbsp;·&nbsp; C — LOMPAT &nbsp;·&nbsp; SHIFT — DASH';
   $('start-hint').textContent='TEKAN ENTER UNTUK MAIN LAGI';
   if(win) SFX.clear();
 }
@@ -758,7 +757,7 @@ function hurtPlayer(dmg,fromX){
   if(player.hp<=0){
     G.lives--;
     if(G.lives<0){ player.dead=true; player.state='down'; setTimeout(()=>gameOver(false),900); }
-    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=2.2; showMsg('BANGKIT! ×'+(G.lives+1),1.3); }
+    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=2.2; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
 function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:14,vz:120,z:26,vx:rand(-40,40)}); }
@@ -895,6 +894,8 @@ function updateEnemy(e,dt){
       hurtEnemy(o,12,160,{forceDown:true,launch:true,heavyHit:true}); } }
     e.thrown=false;
   }
+  for(const o of enemies){ if(o!==e&&!o.dead&&Math.abs(o.x-e.x)<26&&Math.abs(o.y-e.y)<16){
+    e.x+= (e.x<o.x?-1:1)*46*dt; e.y+= (e.y<o.y?-1:1)*22*dt; } }
   switch(e.state){
     case 'bossintro': if(e.t<=0)e.state='chase'; return;
     case 'grabbed': return;
