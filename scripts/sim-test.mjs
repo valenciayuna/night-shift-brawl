@@ -463,8 +463,8 @@ console.log('ALL SIM TESTS PASSED');
     'v65 start tap cannot fall through into dialogue advance');
   assert(!main.includes('speechSynthesis.speak')&&!main.includes('speakFallback'),
     'v68 no TTS fallback can voice anything during gameplay');
-  assert(main.includes('leadHoldUntil=performance.now()+3000'),
-    'v68 music lead held 3s after dialogue ends');
+  assert(!main.includes('th.lead')&&main.includes("beep(th.arp[i],.045,'square'"),
+    'v69 no legato lead, staccato pluck arp only');
   assert(main.includes('!dialogueVisible())return'),
     'v65 playDub/speakFallback require visible dialogue');
   for(const hero of ['kai','vex']){
@@ -518,7 +518,8 @@ console.log('ALL SIM TESTS PASSED');
 // v67: no vocal-like lead, wave banner after dialogue
 {
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert(main.includes("beep(th.lead[i],.15,'triangle'"),'v67 lead triangle not square formant');
+  assert(game.THEMES.every(t=>t.arp&&!t.lead)&&game.BOSS_THEME.arp&&!game.BOSS_THEME.lead,
+    'v69 all themes arp, no lead');
   assert(main.includes('a.volume=0; a.pause()'),'v67 dub hard-stop volume 0');
   game.selectHero('kai'); game.startGame(); frames(5);
   assert(game.dialogueActive(),'v67 intro dialogue open');

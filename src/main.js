@@ -673,22 +673,22 @@ function beep(freq,dur=.07,type='square',vol=.05,slide=0){
     o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);
   }catch(e){}
 }
-// per-stage synth themes: [tempo ms/step, bassline, lead, root mood]
+// per-stage synth themes: bass + drum + short pluck arpeggio (no legato lead: two-note lead read as vocal)
 const THEMES=[
  {step:178,bass:[55,0,55,65.4,55,0,82.4,73.4,55,0,55,65.4,98,0,82.4,73.4],
-  lead:[220,0,261.6,0,329.6,0,293.7,261.6,220,0,196,0,220,0,0,0]},          // rooftop: night groove
+  arp:[440.0,0,523.2,0,659.2,0,587.4,523.2,440.0,0,392.0,0,440.0,0,0,0]},          // rooftop: night groove
  {step:158,bass:[49,49,0,49,58.3,0,49,0,43.7,43.7,0,43.7,65.4,0,58.3,0],
-  lead:[196,0,233.1,0,196,0,174.6,0,164.8,0,196,0,233.1,0,0,0]},           // alley: tense minor
+  arp:[392.0,0,466.2,0,392.0,0,349.2,0,329.6,0,392.0,0,466.2,0,0,0]},           // alley: tense minor
  {step:196,bass:[41.2,0,0,41.2,0,61.7,0,0,36.7,0,0,36.7,0,55,0,0],
-  lead:[164.8,0,0,196,0,0,146.8,0,130.8,0,0,164.8,0,0,0,0]},               // warehouse: heavy sparse
+  arp:[329.6,0,0,392.0,0,0,293.6,0,261.6,0,0,329.6,0,0,0,0]},               // warehouse: heavy sparse
  {step:146,bass:[73.4,0,73.4,0,87.3,0,73.4,0,65.4,0,65.4,0,98,0,87.3,0],
-  lead:[293.7,329.6,0,392,0,329.6,293.7,0,261.6,293.7,0,349.2,0,293.7,0,0]},// station: driving
+  arp:[587.4,659.2,0,784.0,0,659.2,587.4,0,523.2,587.4,0,698.4,0,587.4,0,0]},// station: driving
  {step:208,bass:[43.7,0,0,0,43.7,0,65.4,0,38.9,0,0,0,58.3,0,49,0],
-  lead:[174.6,0,0,261.6,0,233.1,0,0,174.6,0,0,196,0,0,0,0]},               // dojo: sparse taiko feel
+  arp:[349.2,0,0,523.2,0,466.2,0,0,349.2,0,0,392.0,0,0,0,0]},               // dojo: sparse taiko feel
 ];
 const BOSS_THEME={step:132,bass:[36.7,36.7,43.7,36.7,36.7,51.9,49,43.7,36.7,36.7,43.7,36.7,65.4,61.7,51.9,49],
- lead:[146.8,0,174.6,146.8,0,220,0,196,146.8,0,174.6,0,261.6,0,220,0]};
-let musicStep=0, musicTimer=null, musicThemeKey='', leadHoldUntil=0;
+ arp:[293.6,0,349.2,293.6,0,440.0,0,392.0,293.6,0,349.2,0,523.2,0,440.0,0]};
+let musicStep=0, musicTimer=null, musicThemeKey='';
 function noiseHit(dur=.04,vol=.02,hi=true){
   if(muted||!audioCtx)return;
   try{ const n=audioCtx.sampleRate*dur, buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),
@@ -706,7 +706,7 @@ function musicTick(){
   if(key!==musicThemeKey){ musicThemeKey=key; musicStep=0; restartMusicTimer(th.step); }
   const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.12:1;
   if(th.bass[i])beep(th.bass[i],.22,'triangle',.11*duck);
-  if(th.lead[i]&&performance.now()>leadHoldUntil)beep(th.lead[i],.15,'triangle',.02*duck); // lead held 3s after dialogue: two-note lead read as vocal
+  if(th.arp[i])beep(th.arp[i],.045,'square',.013*duck); // staccato pluck arp, clearly instrumental
   if(i%4===0)noiseHit(.09,.05*duck,false);          // kick thump
   if(i%4===2)noiseHit(.05,.035*duck,false);         // snare-ish
   if(i%2===1)noiseHit(.03,.012*duck,true);          // hat
@@ -923,7 +923,7 @@ function playDub(line){
 }
 function endDialogue(){
   if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
-  stopDub(); leadHoldUntil=performance.now()+3000;
+  stopDub();
   const d=$('dialogue'); if(d){ d.style.display='none'; if(d.classList)d.classList.remove('speaking'); }
   const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.remove('on');
   if(typeof document!=='undefined'&&document.body&&document.body.classList)
