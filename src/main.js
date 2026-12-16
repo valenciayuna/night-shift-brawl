@@ -353,7 +353,7 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
 }
 const charIdxByKind={};
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0){
-  if(weapon&&armedPools[kind]&&(pose.startsWith('idle')||pose.startsWith('walk')||pose==='windup'||pose==='swing'||pose==='hurt')){
+  if(weapon&&armedPools[kind]&&(pose.startsWith('idle')||pose==='windup'||pose==='swing'||pose==='hurt')){
     const idx=charIdxByKind[kind]||0; if(idx>=armedPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
     const spr=armedPools[kind][idx];
@@ -1041,7 +1041,7 @@ function render(){
   for(const e of actors){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,(player.weapon in WEAPON_ROW&&(playerPose().startsWith('idle')||playerPose().startsWith('walk')))?'swing':playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,(playerPose().startsWith('idle')||playerPose().startsWith('walk'))?.26:player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
-    if(e.hasWeapon&&!armedPools[e.kind]&&e.state!=='down')
+    if(e.hasWeapon&&e.state!=='down'&&(!armedPools[e.kind]||poseFor(e).startsWith('walk')))
       drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+27,e.face,true);
     
   }
