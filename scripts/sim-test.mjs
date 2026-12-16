@@ -44,7 +44,7 @@ sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'');
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -262,4 +262,9 @@ assert(game.heldRot('bat',-1)===.5&&game.heldRot('bat',1)===-.5,'bat diagonal fo
 game.drops.length=0; game.dropWeapon('bat',game.player.x+30,game.player.y);
 frames(30);
 assert(game.drops[0]&&game.drops[0].z===0,'drop stays z=0 on floor lane after 0.5s');
+// v52: armed-run sheets real counts, drops front floor lane
+assert(game.ARMED_RUN_FRAMES.spike===11&&game.ARMED_RUN_FRAMES.vex===10&&game.ARMED_RUN_FRAMES.kai===8,'armed-run frame counts spike11 vex10 kai8');
+game.drops.length=0; game.dropWeapon('bat',game.player.x+30,28);
+assert(game.drops[0].y>=40,'back-lane drop lands on front floor surface y='+game.drops[0].y);
+game.player.y=70; assert(game.nearestDrop()===null,'no pickup prompt when lane far');
 console.log('ALL SIM TESTS PASSED');

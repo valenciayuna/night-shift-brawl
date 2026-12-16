@@ -59,6 +59,13 @@ import armedVex from './assets/armed/vex.png';
 import armedGorate from './assets/armed/gorate.png';
 import armedBruno from './assets/armed/bruno.png';
 import armedWarden from './assets/armed/warden.png';
+import armedRunKai from './assets/armed-run/kai.png';
+import armedRunSpike from './assets/armed-run/spike.png';
+import armedRunCobra from './assets/armed-run/cobra.png';
+import armedRunGorate from './assets/armed-run/gorate.png';
+import armedRunBruno from './assets/armed-run/bruno.png';
+import armedRunVex from './assets/armed-run/vex.png';
+import armedRunWarden from './assets/armed-run/warden.png';
 const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,vex:portVex,bruno:portBruno,warden:portWarden,cutter:portCutter,landlord:portLandlord};
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
@@ -328,6 +335,27 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
     runPools[kind].push({mesh,tex,mat});
   }
 }
+// Armed-run sheets: generated per character holding their signature
+// weapon (identity checked vs base sprite, grip in fist every frame),
+// repacked uniform 384x256 cells. Overlay weapons while running are
+// BANNED — anchor never followed the fist per frame.
+const ARMED_RUN_SRC={kai:armedRunKai,spike:armedRunSpike,cobra:armedRunCobra,
+  gorate:armedRunGorate,bruno:armedRunBruno,vex:armedRunVex,warden:armedRunWarden};
+const ARMED_RUN_FRAMES={kai:8,spike:11,cobra:9,gorate:9,bruno:9,vex:10,warden:9};
+const armedRunPools={};
+for(const [kind,src] of Object.entries(ARMED_RUN_SRC)){
+  const base=new THREE.TextureLoader().load(src);
+  base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
+  base.minFilter=THREE.LinearMipmapLinearFilter;
+  armedRunPools[kind]=[];
+  for(let i=0;i<10;i++){
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/ARMED_RUN_FRAMES[kind],1);
+    const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+    mesh.visible=false; scene.add(mesh);
+    armedRunPools[kind].push({mesh,tex,mat});
+  }
+}
 const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3,bat:0,crate:2};
 const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a',bat:'c',crate:'a'};
 const kaiWeaponPool=[];
@@ -394,10 +422,11 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const rot=pose!=='swing'?0:face*({arc:-.22*arc,diag:-.34*pr,whirl:Math.sin(pr*Math.PI*2)*.18,chop:.3*Math.sin(pr*Math.PI),smash:.26*arc,throw:-.12*arc}[STYLE]||0);
     const ox=pose==='swing'?face*({arc:5*arc,diag:7*pr,whirl:2*arc,chop:1,smash:3*arc,throw:4*pr}[STYLE]||0):0;
     const oy=pose==='swing'?({arc:2*arc,diag:-3*pr,whirl:3*arc,chop:5*arc,smash:4*arc,throw:2*arc}[STYLE]||0):0;
-    // baked weapon in the sheet reads ~40% smaller than the floor prop
-    // (bat swing frame is clipped at the cell edge); scale the whole
-    // figure up 1.24x so bat length ~= floor bat, feet stay planted
-    const HS=1.24;
+    // per-weapon row scale: long weapons baked small in the sheet need
+    // scaling up to floor-prop length; wrench/bottle baked HUGE
+    // (~2.5x floor at uniform 1.24) need scaling down. Feet stay planted.
+    const HS={bat:1.24,pipe:1.08,katana:1.1,chain:1.0,crowbar:1.05,
+      wrench:.72,bottle:.8,brick:.9,soda:.85,crate:1.0}[weapon]||1.1;
     spr.mesh.scale.set(face*h*HS*(1.18-y/300),h*HS*(1.18-y/300),1);
     if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
     spr.mesh.position.set(x-G.camX+ox,y+z+h*HS/2-9+oy,clamp(y/40,-1,2));
@@ -406,24 +435,13 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
     return;
   }
-  if(hero&&kind==='vex'&&pose.startsWith('walk')&&(weapon==='bat'||weapon==='katana')){
-    const spr=kaiWeaponPool.find(w=>w.kind==='vex'&&w.sheet==='c'&&!w.mesh.visible)||kaiWeaponPool[0];
-    const frame=Math.floor(walkT*1.5)%4, row=weapon==='bat'?2:3;
-    spr.tex.offset.set(frame*.25+.001,1-(row+1)*.25+.001); spr.tex.needsUpdate=true;
-    const h=CHAR_H.vex;
-    spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; lastHeroOpacity=spr.mat.opacity;
-    spr.mesh.scale.set(face*h*1.07*(1.18-y/300),h*1.07*(1.18-y/300),1);
-    spr.mesh.position.set(x-G.camX,y+z+h/2-9,clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y);
-    spr.mat.color.setRGB(1.3,.72,1.2);
-    charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
-    return;
-  }
-  if(pose.startsWith('walk')&&runPools[kind]){
-    const idx=charIdxByKind[kind]||0; if(idx>=runPools[kind].length)return;
+  if(pose.startsWith('walk')&&(weapon&&armedRunPools[kind]||runPools[kind])){
+    const armed=!!(weapon&&armedRunPools[kind]);
+    const pool=armed?armedRunPools[kind]:runPools[kind];
+    const idx=charIdxByKind[kind]||0; if(idx>=pool.length)return;
     charIdxByKind[kind]=idx+1;
-    const spr=runPools[kind][idx];
-    const nFrames=RUN_FRAMES[kind]||8;
+    const spr=pool[idx];
+    const nFrames=armed?ARMED_RUN_FRAMES[kind]:(RUN_FRAMES[kind]||8);
     const frame=Math.floor(walkT*1.5)%nFrames;
     spr.tex.offset.set(frame/nFrames,0); spr.tex.needsUpdate=true;
     const h=CHAR_H[kind]||64;
@@ -431,7 +449,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     // not a cutout gliding; the held-weapon prop uses the same phase
     const bob=Math.abs(Math.sin(walkT*4.5))*1.6;
     spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
-    spr.mesh.scale.set(face*h*1.07*(288/256)*(1.18-y/300),h*1.07*(1.18-y/300),1);
+    spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300),h*1.07*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
@@ -961,7 +979,7 @@ function hurtPlayer(dmg,fromX){
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
+function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,40,76),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
 function nearestDrop(){
   let best=null,bd=1e9;
   for(const d of drops){ if(d.z>=8)continue;
@@ -1378,6 +1396,7 @@ function render(){
   for(const kind in runPools)for(const sp of runPools[kind])sp.mesh.visible=false;
   for(const sp of kaiWeaponPool)sp.mesh.visible=false;
   for(const kind in armedPools)for(const sp of armedPools[kind])sp.mesh.visible=false;
+  for(const kind in armedRunPools)for(const sp of armedRunPools[kind])sp.mesh.visible=false;
   for(const name in propPools)for(const sp of propPools[name])sp.mesh.visible=false;
   for(const m of shadowSprites)m.visible=false; kaiWeaponIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
   for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
@@ -1391,11 +1410,8 @@ function render(){
   for(const e of actors){
     if(!playerDrawn&&player.y<=e.y){ drawHero(); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
-    if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk')){
-      const [fdx,fdz]=fistAnchor(e.kind,e.walkT,e.y);
-      drawPropSprite(e.weapon,e.x+e.face*fdx,e.y,e.z+fdz,e.face,true,1,heldRot(e.weapon,e.face,e.walkT),true);
-    }
-    else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind]){
+    // NO weapon overlay while running: armed-run sheet carries it.
+    if(e.hasWeapon&&e.state!=='down'&&!poseFor(e).startsWith('walk')&&!armedPools[e.kind]){
       const [fdx,fdz]=fistAnchor(e.kind,0,e.y);
       drawPropSprite(e.weapon,e.x+e.face*fdx,e.y,e.z+fdz-2,e.face,true,1,(e.state==='windup'?-1.9:e.state==='strike'?.45:heldRot(e.weapon,e.face)),true);
     }
@@ -1403,11 +1419,7 @@ function render(){
   }
   if(!playerDrawn) drawHero();
   
-  if(player.weapon&&playerPose().startsWith('walk')&&!(player.kind==='vex'&&(player.weapon==='bat'||player.weapon==='katana'))){
-    const [fdx,fdz]=fistAnchor(player.kind,player.walkT,player.y);
-    drawPropSprite(player.weapon,player.x+player.face*fdx,player.y,player.z+fdz,player.face,true,1,heldRot(player.weapon,player.face,player.walkT),true);
-  }
-  else if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing')
+  if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,1,(playerPose()==='swing'?.55:player.weapon==='bottle'?-.15:-.75)*player.face,player.weapon!=='crate');
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.55);
@@ -1486,7 +1498,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
+window.__game={G,player,HEROES,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
