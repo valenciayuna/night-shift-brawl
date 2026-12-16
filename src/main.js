@@ -394,10 +394,14 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const rot=pose!=='swing'?0:face*({arc:-.22*arc,diag:-.34*pr,whirl:Math.sin(pr*Math.PI*2)*.18,chop:.3*Math.sin(pr*Math.PI),smash:.26*arc,throw:-.12*arc}[STYLE]||0);
     const ox=pose==='swing'?face*({arc:5*arc,diag:7*pr,whirl:2*arc,chop:1,smash:3*arc,throw:4*pr}[STYLE]||0):0;
     const oy=pose==='swing'?({arc:2*arc,diag:-3*pr,whirl:3*arc,chop:5*arc,smash:4*arc,throw:2*arc}[STYLE]||0):0;
-    spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
+    // baked weapon in the sheet reads ~40% smaller than the floor prop
+    // (bat swing frame is clipped at the cell edge); scale the whole
+    // figure up 1.24x so bat length ~= floor bat, feet stay planted
+    const HS=1.24;
+    spr.mesh.scale.set(face*h*HS*(1.18-y/300),h*HS*(1.18-y/300),1);
     if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
-    spr.mesh.position.set(x-G.camX+ox,y+z+h/2-9+oy,clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y);
+    spr.mesh.position.set(x-G.camX+ox,y+z+h*HS/2-9+oy,clamp(y/40,-1,2));
+    spr.mesh.renderOrder=60+Math.round(80-y); // weapon never sinks behind head/enemies
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
     return;
@@ -493,9 +497,30 @@ function drawShadow(x,y,w=46){
   m.visible=true; m.scale.set(w/46,1,1);
   m.position.set(x-G.camX,y-2,-1);
 }
-const GRIP={bat:-.42,pipe:-.3,katana:-.42,chain:0,bottle:0,wrench:-.34,crowbar:-.4,brick:0,soda:0,crate:0};
+// grip point in texture space (fraction of w/h from centre, x right, y up):
+// bat/wrench art has handle on the RIGHT, barrel/head on the left;
+// pipe/katana/crowbar grip is the LEFT end; chain/bottle grip near the top.
+const GRIP_PT={bat:[.38,0],wrench:[.12,0],pipe:[-.35,0],katana:[-.42,0],crowbar:[-.42,0],
+  chain:[0,.42],bottle:[0,.3],brick:[0,0],soda:[0,.1],crate:[0,0]};
 const HELD_FLIP={bat:-1,wrench:-1}; // handle-right art flipped so barrel/head faces forward
-const GRIP_Y={bottle:-5,chain:-6,soda:-4}; // fist on bottle neck / chain dangles below fist
+// front-fist position measured on the run sheets (288x256 cells, facing
+// right): [dx,dz] in world units from actor origin, before lane scaling.
+// Cobra frames 0-3 punch the arm fully forward, fist much further out.
+const RUN_FIST={kai:[19,33],spike:[19,33],cobra:[21,33],vex:[19,33],gorate:[22,37],
+  bruno:[21,35],warden:[21,39],cutter:[21,35],landlord:[23,41]};
+function fistAnchor(kind,walkT,y){
+  const f=RUN_FIST[kind]||[20,30], lane=1.18-y/300;
+  let dx=f[0],dz=f[1];
+  if(kind==='cobra'&&(Math.floor(walkT*1.5)%9)<4){ dx+=9; dz+=4; }
+  const bob=Math.abs(Math.sin(walkT*4.5))*1.6+Math.sin(walkT*9)*.8; // fist bob follows stride
+  return [dx*lane,(dz+bob)*lane];
+}
+function heldRot(weapon,face,walkT=0){
+  if(weapon==='chain')return Math.sin(walkT*4.5)*.16*face; // coil sways under fist
+  if(weapon==='bottle')return -.18*face;
+  if(weapon==='brick'||weapon==='soda'||weapon==='crate')return 0;
+  return -.5*face; // long weapons diagonal forward-down from the fist
+}
 function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0,held=false,opacity=1){
   const pool=propPools[name]; if(!pool)return;
   const idx=propIdx[name]||0; if(idx>=pool.length)return;
@@ -506,9 +531,12 @@ function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0,held=false
   spr.mesh.visible=true;
   const effFlip=held?flip*(HELD_FLIP[name]||1):flip;
   spr.mesh.scale.set(effFlip*w,h,1);
-  // held: grip point (not prop centre) sits in the fist, prop extends along rot
-  const gx=held?(GRIP[name]||0)*w:0;
-  const ox=held?-flip*gx*Math.cos(rot):0, oy=(held?gx*Math.sin(rot)*flip+(GRIP_Y[name]||0):0);
+  // held: the grip POINT of the art sits exactly in the fist (anchor x,y+z);
+  // centre = anchor - R(rot) * (effFlip*gx*w, gy*h)
+  const gp=held?(GRIP_PT[name]||[0,0]):[0,0];
+  const lx=effFlip*gp[0]*w, ly=gp[1]*h;
+  const ox=held?-(Math.cos(rot)*lx-Math.sin(rot)*ly):0;
+  const oy=held?-(Math.sin(rot)*lx+Math.cos(rot)*ly):0;
   spr.mesh.position.set(x-G.camX+ox, y+z+(held?0:h/2-2)+oy, clamp(y/40,-1,2));
   spr.mesh.renderOrder=(front?40:6)+Math.round(80-y); if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
   spr.mat.opacity=opacity;
@@ -933,7 +961,7 @@ function hurtPlayer(dmg,fromX){
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:25,vz:55,z:10,vx:rand(-26,26)}); }
+function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
 function nearestDrop(){
   let best=null,bd=1e9;
   for(const d of drops){ if(d.z>=8)continue;
@@ -1218,7 +1246,7 @@ function updateWorld(dt){
   for(const e of enemies) updateEnemy(e,dt);
   separateBodies();
   enemies=enemies.filter(e=>!(e.dead&&e.downT<=-.4));
-  for(const d of drops){ d.t-=dt; if(d.z>0){d.z+=d.vz*dt;d.vz-=620*dt;if(d.z<0)d.z=0;d.x+=d.vx*dt;} }
+  for(const d of drops){ d.t-=dt; d.z=0; if(d.vx){d.x+=d.vx*dt; d.vx*=Math.max(0,1-dt*6);} }
   drops=drops.filter(d=>d.t>0);
   for(const pr of projectiles){
     pr.x+=pr.vx*dt; pr.t-=dt;
@@ -1356,23 +1384,29 @@ function render(){
   for(const d of drops){
     drawShadow(d.x,d.y,Math.max(18,(PROP_H[d.type]||20)*.85)); // contact shadow on the floor lane
     const blink=d.t<3?(Math.floor(G.time*7)%2===0?.3:1):1; // warn before despawn
-    drawPropSprite(d.type,d.x,d.y,d.z,1,false,1,0,false,blink);
+    drawPropSprite(d.type,d.x,d.y,0,1,false,1,0,false,blink);
   }
   const actors=[...enemies].sort((a,b)=>a.y-b.y);
   let playerDrawn=false;
   for(const e of actors){
     if(!playerDrawn&&player.y<=e.y){ drawHero(); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
-    if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*17,e.y,e.z+32+Math.abs(Math.sin(e.walkT*4.5))*1.6,e.face,true,1,-.35*e.face,true);
-    else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
-      drawPropSprite(e.weapon,e.x+e.face*17,e.y,e.z+32,e.face,true,1,(e.state==='windup'?-1.9:e.state==='strike'?.45:-.35)*e.face,true);
+    if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk')){
+      const [fdx,fdz]=fistAnchor(e.kind,e.walkT,e.y);
+      drawPropSprite(e.weapon,e.x+e.face*fdx,e.y,e.z+fdz,e.face,true,1,heldRot(e.weapon,e.face,e.walkT),true);
+    }
+    else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind]){
+      const [fdx,fdz]=fistAnchor(e.kind,0,e.y);
+      drawPropSprite(e.weapon,e.x+e.face*fdx,e.y,e.z+fdz-2,e.face,true,1,(e.state==='windup'?-1.9:e.state==='strike'?.45:heldRot(e.weapon,e.face)),true);
+    }
     
   }
   if(!playerDrawn) drawHero();
   
-  if(player.weapon&&playerPose().startsWith('walk')&&!(player.kind==='vex'&&(player.weapon==='bat'||player.weapon==='katana')))
-    drawPropSprite(player.weapon,player.x+player.face*17,player.y,player.z+32+Math.abs(Math.sin(player.walkT*4.5))*1.6,player.face,true,1,-.35*player.face,true);
+  if(player.weapon&&playerPose().startsWith('walk')&&!(player.kind==='vex'&&(player.weapon==='bat'||player.weapon==='katana'))){
+    const [fdx,fdz]=fistAnchor(player.kind,player.walkT,player.y);
+    drawPropSprite(player.weapon,player.x+player.face*fdx,player.y,player.z+fdz,player.face,true,1,heldRot(player.weapon,player.face,player.walkT),true);
+  }
   else if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing')
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,1,(playerPose()==='swing'?.55:player.weapon==='bottle'?-.15:-.75)*player.face,player.weapon!=='crate');
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
@@ -1452,7 +1486,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,selectHero,startGame,toMenu,PROP_H,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
+window.__game={G,player,HEROES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};

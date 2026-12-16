@@ -237,7 +237,7 @@ assert(game.player.state==='swing'&&game.player.t>.3,'hero swing lasts ~0.32s (t
 frames(25);
 // drop lifetime 25s + low toss
 game.drops.length=0; game.dropWeapon('pipe',game.player.x+40,game.player.y);
-assert(game.drops[0].t===25&&game.drops[0].z<=10,'drops live 25s, low toss z='+game.drops[0].z);
+assert(game.drops[0].t===25&&game.drops[0].z===0,'drops live 25s on floor lane z='+game.drops[0].z);
 // timer penalty grace right after wave clear
 game.G.timer=.01; game.G.lastClear=game.G.time; const hp0=game.player.hp;
 frames(5);
@@ -252,4 +252,14 @@ assert(game.player.hp===hp0&&game.G.timer>90,'no timer penalty right after wave 
 game.toMenu(); assert(game.G.mode==='title','MENU returns to title');
 game.startGame(); frames(5); game.skipDialogue();
 assert(game.G.mode==='play','RESTART path startGame works from pause/menu');
+// v51: fist anchor measured on run sheets, grip point in fist, drops z=0
+assert(game.RUN_FIST.spike[1]>=33&&game.GRIP_PT.bat[0]>.3,'run fist anchor + bat grip at handle end');
+{ const [dx,dz]=game.fistAnchor('spike',0,52);
+  assert(dx>16&&dx<20&&dz>29&&dz<34,'spike fist anchor dx='+dx.toFixed(1)+' dz='+dz.toFixed(1)); }
+{ const [dx1]=game.fistAnchor('cobra',0,52); const [dx2]=game.fistAnchor('cobra',3,52);
+  assert(dx1>dx2+5,'cobra extended-arm frames fist further out'); }
+assert(game.heldRot('bat',-1)===.5&&game.heldRot('bat',1)===-.5,'bat diagonal forward-down both facings');
+game.drops.length=0; game.dropWeapon('bat',game.player.x+30,game.player.y);
+frames(30);
+assert(game.drops[0]&&game.drops[0].z===0,'drop stays z=0 on floor lane after 0.5s');
 console.log('ALL SIM TESTS PASSED');
