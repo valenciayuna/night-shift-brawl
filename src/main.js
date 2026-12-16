@@ -1245,14 +1245,14 @@ function drawHero(){
   // x/y/z, so it can never lag a lunge or a jump. Figure centre in the
   // sheet sits slightly toward facing; head top is ~CHAR_H-9 above feet.
   if(G.mode==='play'&&!player.dead){
-    const cx=player.x-G.camX+player.face*3;
+    const cx=player.x-G.camX;
     const headY=player.y+player.z+(CHAR_H[player.kind]||62)-9;
     const bobY=Math.sin(G.time*7)*1.6;
     heroMarker.visible=true;
-    heroMarker.position.set(cx,headY+8+bobY,3);
+    heroMarker.position.set(cx,headY-2+bobY,3);
     heroRing.visible=true;
     heroRing.position.set(cx,player.y-2,-1);
-    heroMarkerPos={x:cx,y:headY+8+bobY,ringX:cx,ringY:player.y-2};
+    heroMarkerPos={x:cx,y:headY-2+bobY,ringX:cx,ringY:player.y-2};
   } else { heroMarker.visible=false; heroRing.visible=false; }
 }
 let cullFixed=false;
