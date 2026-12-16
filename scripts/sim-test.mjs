@@ -332,4 +332,20 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
 { for(const e of game.enemies)e.dead=true; frames(3);
   assert(sandbox.document.getElementById('ehp').parentElement.style.display==='none',
     'empty target bar hidden during GO'); }
+{ // v58: GO arrow + timer pause between waves, prompt near weapon
+  game.startGame(); frames(5); game.skipDialogue();
+  for(const e of game.enemies)e.dead=true;
+  game.player.x=80; game.G.gateX=320; game.G.timer=50; frames(10);
+  assert(game.G.goArrow===true,'GO phase active between waves');
+  assert(sandbox.document.getElementById('go-arrow').style.display==='block','big GO arrow shown between waves');
+  const t0=game.G.timer; frames(120);
+  assert(game.G.timer===t0,'timer paused during GO antar-wave t='+game.G.timer);
+  game.player.x=game.G.gateX; frames(5);
+  assert(game.enemies.some(e=>!e.dead),'next wave spawns at gate');
+  assert(sandbox.document.getElementById('go-arrow').style.display==='none','GO arrow hidden when wave spawns');
+  game.drops.length=0; game.drops.push({type:'bat',x:game.player.x+10,y:game.player.y,t:25,z:0,vx:0});
+  frames(3);
+  const pp=sandbox.document.getElementById('pickup-prompt');
+  assert(pp.style.display==='block'&&pp.style.left&&pp.style.top,'pickup prompt positioned near weapon left='+pp.style.left+' top='+pp.style.top);
+}
 console.log('ALL SIM TESTS PASSED');

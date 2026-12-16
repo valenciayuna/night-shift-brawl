@@ -401,7 +401,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const ws=(pose==='windup'||pose==='swing')?1.3:1; // baked windup weapon reads as mini club: stretch to run/idle length
     spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y);
+    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?7:0);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
@@ -455,7 +455,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300),h*1.07*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y);
+    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?7:0);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
@@ -469,7 +469,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
   spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
-  spr.mesh.renderOrder=10+Math.round(80-y);
+  spr.mesh.renderOrder=10+Math.round(80-y)+(hero?7:0);
   if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
 }
 // grounded prop sprites (AI-generated, alpha)
@@ -1308,8 +1308,9 @@ function updateWorld(dt){
   G.time+=dt;
   if(G.bossCardT>0){ G.bossCardT-=dt; if(G.bossCardT<=0)$('boss-card').style.display='none'; return; }
   if(G.hitStop>0){ G.hitStop-=dt; return; }
-  G.timer-=dt;
-  if(G.timer<=0){ G.timer=99;
+  const anyAlive=enemies.some(e=>!e.dead);
+  if(anyAlive)G.timer-=dt; // timer pauses between waves (GO phase)
+  if(G.timer<=0&&anyAlive){ G.timer=99;
     const waveJustCleared=!enemies.some(e=>!e.dead)||G.time-(G.lastClear||-99)<3;
     if(!waveJustCleared){ player.iframes=0; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS! -12 HP',1.25); } }
   updatePlayer(dt);
@@ -1411,7 +1412,7 @@ let heroMarkerPos={x:0,y:0,ringX:0,ringY:0};
 function drawHero(){
   const kaiSheet=player.weapon in WEAPON_ROW&&playerPose().startsWith('idle');
   drawActor(player.kind,player.x,player.y,player.z,player.face,kaiSheet?'idle0':playerPose(),1,
-    player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,
+    player.flash,player.iframes>0.55&&!player.dead,player.walkT,player.weapon,
     playerPose().startsWith('idle')?.32:player.t,true);
   // marker drawn in the same call as the sprite, from the exact same
   // x/y/z, so it can never lag a lunge or a jump. Figure centre in the
@@ -1441,7 +1442,7 @@ let cullFixed=false;
 function render(){
   if(!cullFixed){cullFixed=true;scene.traverse&&scene.traverse(o=>{o.frustumCulled=false;});}
   const shx=G.shake>0?rand(-1,1)*G.shake*4:0, shy=G.shake>0?rand(-1,1)*G.shake*2.5:0;
-  bgLayers[0].tex.offset.x=G.camX*.0011; bgLayers[1].tex.offset.x=G.camX*.00156;
+  bgLayers[0].tex.offset.x=G.camX*.00045; // slow sky/moon parallax, stays clear of HUD bgLayers[1].tex.offset.x=G.camX*.00156;
   bgLayers.forEach(l=>l.mesh.position.set(160+shx,90+shy,l.mesh.position.z));
   sprIdx=0; shadowIdx=0; shadowSprIdx=0;
   for(const kind in charPools)for(const sp of charPools[kind])sp.mesh.visible=false;
@@ -1460,7 +1461,7 @@ function render(){
   const actors=[...enemies].sort((a,b)=>a.y-b.y);
   let playerDrawn=false;
   for(const e of actors){
-    if(!playerDrawn&&player.y<=e.y){ drawHero(); playerDrawn=true; }
+    if(!playerDrawn&&player.y-10<=e.y){ drawHero(); playerDrawn=true; } // hero wins same/slightly-front lane
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     // NO weapon overlay while running: armed-run sheet carries it.
     if(e.hasWeapon&&e.state!=='down'&&!poseFor(e).startsWith('walk')&&!armedPools[e.kind]){
@@ -1476,10 +1477,7 @@ function render(){
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.24);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.2,1,1,pt.col);
-  if(G.goArrow&&Math.floor(G.time*3)%2===0){
-    // small GO chevron spark at right edge, lane height
-    drawProp('spark',G.camX+W-18,40,26,.55);
-  }
+  // GO is a big blinking DOM arrow (updateHud), not a tiny spark
   for(let i=sprIdx;i<sprPool.length;i++)sprPool[i].mesh.visible=false;
   for(const kind in charPools)for(let i=charIdxByKind[kind]||0;i<charPools[kind].length;i++)charPools[kind][i].mesh.visible=false;
   for(const kind in runPools)for(let i=charIdxByKind[kind]||0;i<runPools[kind].length;i++)runPools[kind][i].mesh.visible=false;
@@ -1491,6 +1489,7 @@ function render(){
   updateHud();
 }
 function updateHud(){
+  const ga=$('go-arrow'); if(ga&&ga.style)ga.style.display=(G.goArrow&&G.mode==='play'&&!dialogueActive())?'block':'none';
   $('php').style.width=clamp(player.hp/player.maxHp*100,0,100)+'%';
   $('lives').textContent='×'+Math.max(0,G.lives);
   $('timer').textContent=Math.max(0,Math.ceil(G.timer));
@@ -1500,7 +1499,9 @@ function updateHud(){
   const nearDrop=nearestDrop();
   const pp=$('pickup-prompt');
   if(nearDrop&&G.mode==='play'&&!player.dead&&!dialogueActive()){ pp.style.display='block';
-    pp.textContent='E / AMBIL — '+(WEAPONS[nearDrop.type]?.name||(nearDrop.type==='medkit'?'MEDKIT':'MAKANAN')); }
+    pp.textContent='E / AMBIL — '+(WEAPONS[nearDrop.type]?.name||(nearDrop.type==='medkit'?'MEDKIT':'MAKANAN'));
+    const px=clamp((nearDrop.x-G.camX)/W*100,12,88), py=clamp((1-(nearDrop.y+34)/180)*100,18,82);
+    pp.style.left=px+'%'; pp.style.top=py+'%'; }
   else pp.style.display='none';
   const mw=$('meter-wrap'); if(mw&&mw.style)mw.style.display=G.mode==='play'?'flex':'none';
   const mf=$('meter-fill'); mf.style.width=G.meter+'%';
@@ -1512,6 +1513,8 @@ function updateHud(){
   for(const id of ['enemy-name','ehp','e-portrait']){ const el=$(id);
     const host=id==='e-portrait'?el:(el&&el.parentElement);
     if(host&&host.style)host.style.display=near?'':'none'; }
+  { const plate=document.querySelector&&document.querySelector('.plate.right');
+    if(plate&&plate.classList)plate.classList.toggle('compact',!near); }
   if(near){ $('enemy-name').textContent='TARGET · '+TYPES[near.type].name;
     $('ehp').style.width=clamp(near.hp/near.maxHp*100,0,100)+'%';
     const ep=$('e-portrait'); if(ep&&ep.dataset&&ep.dataset.kind!==near.type)setPortrait(ep,near.type); }
