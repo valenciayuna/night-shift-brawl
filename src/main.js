@@ -424,11 +424,13 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const rot=pose!=='swing'?0:face*({arc:-.22*arc,diag:-.34*pr,whirl:Math.sin(pr*Math.PI*2)*.18,chop:.3*Math.sin(pr*Math.PI),smash:.26*arc,throw:-.12*arc}[STYLE]||0);
     const ox=pose==='swing'?face*({arc:5*arc,diag:7*pr,whirl:2*arc,chop:1,smash:3*arc,throw:4*pr}[STYLE]||0):0;
     const oy=pose==='swing'?({arc:2*arc,diag:-3*pr,whirl:3*arc,chop:5*arc,smash:4*arc,throw:2*arc}[STYLE]||0):0;
-    // per-weapon row scale: long weapons baked small in the sheet need
-    // scaling up to floor-prop length; wrench/bottle baked HUGE
-    // (~2.5x floor at uniform 1.24) need scaling down. Feet stay planted.
-    const HS={bat:1.24,pipe:1.08,katana:1.1,chain:1.0,crowbar:1.05,
-      wrench:.72,bottle:.8,brick:.9,soda:.85,crate:1.0}[weapon]||1.1;
+    // scale so the FIGURE matches unarmed height exactly (measured idle
+    // figure px vs base sheet: kai base 234, vex base 231) — no morphing
+    // bigger when holding a weapon; weapon may read slightly shorter.
+    const HS=({kai:{katana:1.03,chain:1.02,pipe:1.02,crowbar:1.04,bottle:.94,
+        wrench:.95,brick:.96,soda:.95,bat:1.05,crate:1.02},
+      vex:{katana:1.14,chain:1.10,pipe:1.14,crowbar:1.11,bottle:1.13,
+        wrench:1.10,brick:1.08,soda:1.11,bat:1.20,crate:1.06}}[kind]||{})[weapon]||1;
     spr.mesh.scale.set(face*h*HS*(1.18-y/300),h*HS*(1.18-y/300),1);
     if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
     spr.mesh.position.set(x-G.camX+ox,y+z+h*HS/2-9+oy,clamp(y/40,-1,2));
