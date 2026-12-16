@@ -357,4 +357,14 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
   game.skipDialogue(); frames(3);
   assert(Math.abs(game.heroMarkerPos.ringY-(game.player.y+game.FLOOR_BASE_DY))<.01,'hero ring on feet line');
 }
+{ // v60: boss intro fast+onscreen, shadows present, hero front
+  game.startGame(); game.skipDialogue(); frames(3);
+  game.spawnBoss(); frames(2);
+  assert(game.G.bossCardT<=1.2,'boss banner <=1.2s t='+game.G.bossCardT);
+  const boss=game.enemies.find(e=>e.state==='bossintro');
+  assert(boss&&boss.x-game.G.camX<290,'boss fully on screen at intro x='+(boss&&boss.x-game.G.camX));
+  const visShadows=game.shadowSprites.filter(m=>m.visible).length;
+  assert(visShadows>=2,'actor shadows drawn vis='+visShadows);
+  assert(game.shadowSprites.length>=48,'shadow pool cannot exhaust n='+game.shadowSprites.length);
+}
 console.log('ALL SIM TESTS PASSED');

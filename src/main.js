@@ -401,7 +401,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const ws=(pose==='windup'||pose==='swing')?1.3:1; // baked windup weapon reads as mini club: stretch to run/idle length
     spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?25:0);
+    spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
@@ -434,7 +434,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.mesh.scale.set(face*h*HS*(1.18-y/300),h*HS*(1.18-y/300),1);
     if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
     spr.mesh.position.set(x-G.camX+ox,y+z+h*HS/2-9+oy,clamp(y/40,-1,2));
-    spr.mesh.renderOrder=60+Math.round(80-y); // weapon never sinks behind head/enemies
+    spr.mesh.renderOrder=151; // hero weapon in front of every enemy
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
     return;
@@ -455,7 +455,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300),h*1.07*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?25:0);
+    spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
@@ -469,7 +469,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
   spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
-  spr.mesh.renderOrder=10+Math.round(80-y)+(hero?25:0);
+  spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
   if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
 }
 // grounded prop sprites (AI-generated, alpha)
@@ -506,7 +506,7 @@ const shadowCv=document.createElement('canvas'); shadowCv.width=128; shadowCv.he
   c.beginPath(); c.ellipse(64,16,44,9,0,0,7); c.fill(); }
 const shadowTex=new THREE.CanvasTexture(shadowCv);
 const shadowSprites=[];
-for(let i=0;i<24;i++){
+for(let i=0;i<48;i++){
   const mat=new THREE.MeshBasicMaterial({map:shadowTex,color:0x000000,transparent:true,opacity:1,depthWrite:false,depthTest:false});
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(48,12),mat);
   mesh.visible=false; mesh.renderOrder=9; scene.add(mesh);
@@ -517,6 +517,7 @@ function drawShadow(x,y,w=46,dy=-2){
   if(shadowSprIdx>=shadowSprites.length)return;
   const m=shadowSprites[shadowSprIdx++];
   m.visible=true; m.scale.set(w/46,.72,1); // flat contact ellipse on the floor
+  m.renderOrder=8+Math.round(80-y); // under own actor, over floor/back lanes, never lost
   m.position.set(x-G.camX,y+dy,-1);
 }
 // actor feet sit at y-9 (sprite centre y+h/2-9); floor props must share
@@ -809,10 +810,10 @@ function spawnBoss(){
   G.timer=99; G.lastClear=G.time;
   const st=STAGES[G.stage];
   G.bossSpawned=true; G.gateX=st.length-60;
-  const b=spawnEnemy(st.boss, Math.min(player.x+190,st.length-70), 46);
-  b.state='bossintro'; b.t=2;
+  const b=spawnEnemy(st.boss, Math.min(player.x+150,G.camX+255,st.length-70), 46);
+  b.state='bossintro'; b.t=1.2;
   $('boss-card-name').textContent=TYPES[st.boss].name;
-  $('boss-card').style.display='flex'; G.bossCardT=2; SFX.boss();
+  $('boss-card').style.display='flex'; G.bossCardT=1.2; SFX.boss();
   $('boss-bar-wrap').style.display='block'; $('boss-name').textContent=TYPES[st.boss].name;
 }
 const STORY=[
@@ -1369,7 +1370,8 @@ let sprIdx=0, shadowIdx=0;
 function drawActor(kind,x,y,z,face,pose,scale,flash,blink,walkT=0,weapon=null,atkT=0,hero=false){
   const sx=x-G.camX, sy=y+z;
   if(sx<-50||sx>W+50)return;
-  drawShadow(x,y,hero?40:36,FLOOR_BASE_DY);
+  const lunge=(pose==='swing'||pose==='strike'||pose==='windup')?face*7:pose==='down'?face*10:0;
+  drawShadow(x+lunge,y,(hero?40:36)*(scale||1),FLOOR_BASE_DY);
   drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT,weapon,atkT,hero);
 }
 // hero marker: gold triangle bobbing over the head + gold ground ring, so the
@@ -1559,9 +1561,9 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,showMsg,
+window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,showMsg,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
-  LANE_MIN,LANE_MAX,get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
+  LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // playtest params: ?play=1&stage=0&boss=1&debug=1
 {

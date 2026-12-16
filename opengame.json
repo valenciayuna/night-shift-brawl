@@ -3,13 +3,16 @@
   "title": "Night Shift Brawl",
   "tagline": "Satu shift malam. Lima stage. Semua preman kota.",
   "description": "Beat'em up arcade 16-bit: Kai, kurir shift malam, melawan gelombang preman di lima stage — atap, gang neon, gudang, stasiun, dojo — dengan combo tiga pukulan, tendangan, dash, block, jurus spesial, sepuluh senjata rampasan, dan boss di akhir tiap stage.",
-  "genre": "Action & adventure",
+  "genre": "action-adventure",
   "kind": "game",
   "build": {
     "command": "npm run build",
     "output": "dist"
   },
-  "controls": "Panah: gerak · Z: pukul · E: ambil senjata · X: tendang · C: lompat · Shift: dash · V: block · B: spesial · M: suara",
+  "controls": [
+    "keyboard",
+    "mouse"
+  ],
   "players": {
     "mode": "single"
   }

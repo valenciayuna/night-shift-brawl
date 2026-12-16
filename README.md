@@ -1,37 +1,56 @@
 # NIGHT SHIFT BRAWL
 
-Beat'em up arcade 16-bit untuk OpenGame Game Jam #1. Kai, petugas shift malam,
-membersihkan atap, gang, dan gudang kota dari gelombang preman — satu stage,
-empat wave, satu boss di ujungnya.
+Beat'em up arcade 16-bit untuk OpenGame Game Jam #1. Dua hero, lima stage
+(atap, gang neon, gudang, stasiun, dojo), gelombang preman, sepuluh senjata
+rampasan, boss di akhir stage, dan dialog cerita per stage.
 
-## Main
+- **Kai** — kurir shift malam; tas bekal nasi gorengnya dirampas geng Lampu
+  Padam, dikejar sebelum bekalnya dingin.
+- **Vex** — mantan anggota Lampu Padam; buku utang keluarganya disandera geng,
+  dia datang mengambilnya pulang.
 
-- **Panah** — gerak (termasuk depth 2.5D)
-- **Z** — pukul (combo 1-2-3) / ambil senjata / grab musuh tumbang, tekan lagi untuk lempar
-- **X** — tendang (launch)
-- **C** — lompat
-- **M** — suara on/off, **`** atau **P** — debug overlay (FPS, JS ms, draw calls)
+## Kontrol
 
-Senjata jatuh dari musuh yang tumbang: tongkat (knockdown, reach jauh),
-pipa (cepat, stun), peti (dilempar, kena sebaris). Semua ada durability-nya.
+| Aksi | Keyboard | Alt | Mobile |
+|---|---|---|---|
+| Gerak (termasuk depth 2.5D) | Panah | WASD | D-pad |
+| Pukul (combo 1-2-3) / ayun senjata | Z | J | HIT |
+| Ambil / tukar senjata | E | U | AMBIL |
+| Tendang (launch) | X | K | KICK |
+| Lompat | C | L | JMP |
+| Dash | Shift | I | DASH |
+| Block | V | O | BLK |
+| Spesial (meter SP penuh) | B | — | SP |
+| Pause | Esc / P | — | ❚❚ |
+| Suara on/off | M | — | — |
+| Pilih hero Kai / Vex | 1 / 2 | klik kartu | tap kartu |
+| Lanjut dialog | Enter / Space | klik dialog | tap dialog |
+| Lewati dialog | tombol LEWATI | — | tap LEWATI |
+| Debug overlay | ` (backquote) | — | — |
 
-Musuh: Spike (pukulan berat ber-telegraph), Cobra (dash jab lalu mundur),
-Gorate (tidak tumbang oleh satu combo). Boss: Warden (3 fase), Cutter
-(teleport-dash), The Landlord (slam area).
+Senjata jatuh dari musuh yang tumbang dan hanya bisa diambil dengan
+E/AMBIL: tongkat, pipa, katana, rantai, kunci inggris, linggis, botol,
+bata, kaleng soda, peti — semua ada durability-nya, berkurang hanya saat
+serangan kena. Makanan dan medkit memulihkan HP.
+
+Musuh: Spike (tongkat), Cobra (kunci inggris, cepat), Gorate (rantai,
+tank), Vex (katana), Bruno (kunci inggris, tank). Boss: Warden, Cutter,
+The Landlord.
 
 ## Teknis
 
-Three.js + Vite, kamera ortografis 2D, buffer internal 320×180 di-upscale
-nearest-neighbour. Semua sprite digambar prosedural ke satu texture atlas
-saat runtime — tidak ada aset eksternal. Fixed timestep 60 Hz, hit-stop,
-hit-flash, screen shake, i-frames, crowd AI maksimal dua penyerang bersamaan,
-HUD overlay HTML.
+Three.js + Vite, kamera ortografis 2D, sprite sheet pixel art hasil
+generate (run cycle, armed-run, swing per senjata, potret dialog), HUD
+overlay HTML, fixed timestep 60 Hz, hit-stop, hit-flash, screen shake,
+i-frames, crowd AI dengan separasi badan dan slot serang, musik synth.
 
 ```bash
 npm install
 npm run dev     # main lokal
 npm run build   # output statis ke dist/
+node scripts/sim-test.mjs   # simulasi headless end-to-end
 npx opengame check . --build --json
 ```
 
-Genre jam yang dituju: Action & adventure.
+Genre jam: Action & adventure (`action-adventure`).
+Playtest: https://valenciayuna.github.io/night-shift-brawl/
