@@ -389,4 +389,14 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
   frames(150); // intro over, fight live
   assert(game.G.timer<bt0,'timer runs again after boss intro t='+game.G.timer.toFixed(1));
 }
+{ // v62: bottom boss HP bar hidden during dialogue, back after
+  game.startGame(); frames(3);
+  assert(game.dialogueActive(),'v62 dialogue opens');
+  game.spawnBoss(); frames(3);
+  assert(sandbox.document.getElementById('boss-bar-wrap').style.display==='none',
+    'boss HP bar hidden during dialogue d='+sandbox.document.getElementById('boss-bar-wrap').style.display);
+  game.skipDialogue(); frames(3);
+  assert(sandbox.document.getElementById('boss-bar-wrap').style.display==='block',
+    'boss HP bar back after dialogue d='+sandbox.document.getElementById('boss-bar-wrap').style.display);
+}
 console.log('ALL SIM TESTS PASSED');

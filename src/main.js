@@ -815,7 +815,7 @@ function spawnBoss(){
   b.state='bossintro'; b.t=1.2;
   $('boss-card-name').textContent=TYPES[st.boss].name;
   $('boss-card').style.display='flex'; G.bossCardT=1.2; SFX.boss();
-  $('boss-bar-wrap').style.display='block'; $('boss-name').textContent=TYPES[st.boss].name;
+  $('boss-bar-wrap').style.display=dialogueActive()?'none':'block'; $('boss-name').textContent=TYPES[st.boss].name;
 }
 const STORY=[
  [['kai','KAI','Balikin tas itu! Nasi gorengnya masih punya harga diri.'],['spike','SPIKE','Bos kami bilang isinya upeti malam.'],['kai','KAI','Bosmu perlu belajar baca label bekal.']],
@@ -1525,6 +1525,8 @@ function updateHud(){
     $('ehp').style.width=clamp(near.hp/near.maxHp*100,0,100)+'%';
     const ep=$('e-portrait'); if(ep&&ep.dataset&&ep.dataset.kind!==near.type)setPortrait(ep,near.type); }
   else { $('enemy-name').textContent=''; $('ehp').style.width='0%'; }
+  // bottom boss HP bar hidden while story dialogue is up (name must not bleed through the box)
+  $('boss-bar-wrap').style.display=(boss&&!dialogueActive())?'block':'none';
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
   if(G.msgT>0){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
