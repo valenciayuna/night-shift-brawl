@@ -64,6 +64,7 @@ function assert(cond,msg){ if(!cond) throw new Error('FAIL: '+msg); console.log(
 
 frames(5);
 assert(game.metrics().mode==='title','title screen loads');
+assert(sandbox.document.getElementById('meter-wrap').style.display==='none','SP meter hidden on title/select');
 // character select: Vex fast/fragile, Kai balanced
 game.selectHero('vex');
 assert(game.player.kind==='vex'&&game.player.maxHp===85,'select Vex: kind+HP 85');
@@ -76,6 +77,12 @@ game.selectHero('kai');
 game.startGame(); frames(30);
 assert(game.metrics().alive===2,'stage 1 wave 1 spawns 2 Spike');
 assert(game.player.hp===100,'player starts full HP');
+assert(sandbox.document.getElementById('meter-wrap').style.display==='flex','SP meter labelled+visible in play');
+{ const es=game.enemies;
+  assert(Math.abs(es[0].x-es[1].x)>=44,'spawn X stagger wide (dx='+Math.abs(es[0].x-es[1].x).toFixed(0)+')');
+  assert(es.every(e=>game.barrels.every(b=>Math.abs(b.x-e.x)>=38||Math.abs(b.y-e.y)>=14)),'spawn does not overlap props/barrels');
+  assert(es[0].slotSide!==es[1].slotSide,'attack slots on opposite sides');
+}
 // story dialogue must freeze the fight while it is on screen
 assert(game.dialogueActive(),'stage 1 opens with story dialogue');
 const frozenX = game.enemies.map(e=>e.x);
@@ -85,11 +92,32 @@ assert(game.enemies.every((e,i)=>e.x===frozenX[i]),'enemies stay frozen during d
 assert(game.player.hp===100,'player takes no damage during dialogue');
 assert(game.G.timer===frozenTimer,'timer frozen during dialogue');
 assert(game.G.score===frozenScore,'score frozen during dialogue');
-dismissDialogue(); autoDlg = true;
-assert(!game.dialogueActive(),'dialogue dismisses with advance taps');
+game.skipDialogue(); autoDlg = true;
+assert(!game.dialogueActive(),'LEWATI skips whole dialogue');
 frames(30);
 assert(game.enemies.some((e,i)=>e.x!==frozenX[i]),'enemies move again after dialogue');
 assert(game.G.timer<frozenTimer,'timer runs again after dialogue');
+// pause: Esc freezes, P resumes
+frames(2,['Escape']);
+assert(game.G.paused===true,'Esc pauses gameplay');
+assert(sandbox.document.getElementById('pause-overlay').style.display==='flex','pause overlay shown');
+const pauseTimer=game.G.timer, pauseX=game.enemies.map(e=>e.x);
+frames(120);
+assert(game.G.timer===pauseTimer&&game.enemies.every((e,i)=>e.x===pauseX[i]),'timer+enemies frozen while paused');
+frames(2,['KeyP']);
+assert(game.G.paused===false,'P resumes gameplay');
+assert(sandbox.document.getElementById('pause-overlay').style.display==='none','pause overlay hidden on resume');
+// hero marker glued to body/feet incl jump z
+game.player.x=150; game.player.y=52; game.player.z=40; game.player.vz=0; game.player.face=1;
+frames(1);
+assert(Math.abs(game.heroMarkerPos.ringX-(game.player.x-game.G.camX+3))<.01,'marker ring centred on hero feet');
+assert(game.heroMarkerPos.y-(game.player.y+game.player.z)>52&&game.heroMarkerPos.y-(game.player.y+game.player.z)<66,'marker follows jump height, just over head');
+game.player.z=0;
+// i-frames: translucent, never invisible
+game.player.iframes=1; frames(2);
+assert(game.heroOpacity===.45,'i-frame hero opacity 0.45 (not invisible)');
+game.player.iframes=0; frames(2);
+assert(game.heroOpacity===1,'hero opacity back to 1 after i-frames');
 // acceleration is felt, not snap: 1 frame of input is well below full speed
 game.player.mvx=0; game.player.x=80; game.player.y=52;
 frames(1,['ArrowRight']);
@@ -103,7 +131,8 @@ const [ea,eb]=game.enemies;
 ea.x=eb.x=game.player.x+210; ea.y=eb.y=52; ea.state=eb.state='chase'; ea.mvx=eb.mvx=0; ea.mvy=eb.mvy=0;
 frames(40);
 const sepD=Math.hypot(ea.x-eb.x,(ea.y-eb.y)*1.8);
-assert(sepD>=26,'enemies separate from a stack (dist='+sepD.toFixed(0)+')');
+assert(sepD>=40,'enemies separate from a stack (dist='+sepD.toFixed(0)+')');
+assert(Math.abs(ea.x-eb.x)>=30,'hard X separation, no shared column (dx='+Math.abs(ea.x-eb.x).toFixed(0)+')');
 // enemy-hero separation: enemy inside hero gets pushed out
 ea.x=game.player.x+4; ea.y=game.player.y; ea.state='chase';
 frames(15);
@@ -115,6 +144,14 @@ assert(game.nearestDrop()?.type==='pipe','pickup prompt target is the nearest dr
 frames(2,['KeyE']);
 assert(game.player.weapon==='pipe','E picks up / swaps weapon while armed');
 game.player.weapon=null; game.player.hp=100;
+// score per hit + target name in HUD
+{ const e=game.enemies.find(e=>!e.dead); e.hp=500; e.state='chase';
+  game.player.x=e.x-24; game.player.y=e.y; game.player.face=1; game.player.atkCd=0; game.player.combo=0; game.player.comboT=0;
+  const sc0=game.G.score; game.playerAttack('punch'); frames(2);
+  assert(game.G.score===sc0+10,'score +10 per landed hit ('+sc0+'->'+game.G.score+')');
+  assert(sandbox.document.getElementById('enemy-name').textContent.includes('TARGET'),'HUD names current target: '+sandbox.document.getElementById('enemy-name').textContent);
+  e.hp=42;
+}
 
 // fight: teleport next to each enemy and combo until wave clears (max ~90s sim)
 function clearWave(label){

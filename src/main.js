@@ -356,6 +356,7 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
   }
 }
 const charIdxByKind={};
+let lastHeroOpacity=1;
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0,hero=false){
   if(weapon&&!hero&&armedPools[kind]&&(pose.startsWith('idle')||pose==='windup'||pose==='swing'||pose==='hurt')){
     const idx=charIdxByKind[kind]||0; if(idx>=armedPools[kind].length)return;
@@ -364,7 +365,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const frame=pose==='hurt'?1:pose.startsWith('idle')?0:pose.startsWith('walk')?1:pose==='windup'?2:3;
     spr.tex.offset.set(frame*.25+.01,.01);
     const h=CHAR_H[kind]||64;
-    spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
+    spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9,clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
@@ -377,7 +378,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const frame=clamp(Math.floor((0.26-atkT)/0.26*4),0,3);
     spr.tex.offset.set(frame*.25+.002,1-(WEAPON_ROW[weapon]+1)*.25+.002); spr.tex.needsUpdate=true;
     const h=CHAR_H.kai;
-    spr.mesh.visible=true;
+    spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9-(pose==='down'?16:0),clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
@@ -396,7 +397,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     // body bob synced to the stride so the run reads as weight shifting,
     // not a cutout gliding; the held-weapon prop uses the same phase
     const bob=Math.abs(Math.sin(walkT*4.5))*1.6;
-    spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
+    spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     spr.mesh.scale.set(face*h*(288/256)*(1.18-y/300),h*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
@@ -410,12 +411,11 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   const cell=poseCell(pose);
   spr.tex.offset.set((cell%4)*.25, 1-(Math.floor(cell/4)+1)*.25);
   const h=CHAR_H[kind]||64, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
-  spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
+  spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
   spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
   spr.mesh.renderOrder=10+Math.round(80-y);
   spr.mat.color.setScalar(flash>0?3.2:1);
-  spr.mat.opacity=1;
 }
 // grounded prop sprites (AI-generated, alpha)
 const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chain:propChain,
@@ -579,7 +579,7 @@ function beep(freq,dur=.07,type='square',vol=.05,slide=0){
   }catch(e){}
 }
 let musicStep=0;
-setInterval(()=>{ if(G.mode!=='play'||muted||!audioCtx)return;
+setInterval(()=>{ if(G.mode!=='play'||G.paused||muted||!audioCtx)return;
   const bass=[55,55,65.4,55,49,49,73.4,82.4], lead=[220,0,261.6,329.6,0,293.7,220,0];
   beep(bass[musicStep%8],.16,'triangle',.1);
   if(lead[musicStep%8])beep(lead[musicStep%8],.12,'square',.03);
@@ -662,7 +662,7 @@ const DROP_WEAPONS=['bat','pipe','chain','katana','bottle','wrench','crowbar','b
 const G={
   mode:'title', stage:0, wave:-1, camX:0, gateX:0, score:0, lives:3, timer:99,
   hitStop:0, shake:0, msgT:0, bossCardT:0, time:0, stageT:0, clearT:0,
-  firstFrameMs:0, jsMs:0, fps:60, debug:false, bossSpawned:false, goArrow:false, meter:0, hits:0, hitsT:0
+  firstFrameMs:0, jsMs:0, fps:60, debug:false, bossSpawned:false, goArrow:false, meter:0, hits:0, hitsT:0, paused:false, lastGain:0
 };
 const HEROES={
   kai:{name:'KAI',maxHp:100,speed:104,dmgMul:1,cdMul:1},
@@ -677,9 +677,24 @@ const shadowPool=[]; for(let i=0;i<20;i++){ const s=makeSprite(34,42); setFrame(
 function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=dur; }
 function addSpark(x,y,z=26){ sparks.push({x,y,z,t:.18}); }
 function addParticles(x,y,n=8){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(8,34),vx:rand(-80,80),vy:rand(-16,16),vz:rand(20,110),t:rand(.25,.55)}); }
+function findSpawnSpot(x,y){
+  // never spawn stacked on another enemy or inside a barrel/prop;
+  // try lane shifts before X shifts so wave X-stagger survives
+  const offs=[[0,0],[0,22],[0,-22],[58,0],[-58,0],[58,22],[-58,-22],[116,0],[-116,0],[116,22],[174,0]];
+  for(const [ox,oy] of offs){
+    const cx=clamp(x+ox,30,STAGES[G.stage].length-30), cy=clamp(y+oy,30,74);
+    const hitEnemy=enemies.some(o=>!o.dead&&Math.abs(o.x-cx)<48&&Math.abs(o.y-cy)<15);
+    const hitProp=barrels.some(b=>!b.dead&&Math.abs(b.x-cx)<42&&Math.abs(b.y-cy)<15);
+    if(!hitEnemy&&!hitProp)return [cx,cy];
+  }
+  return [clamp(x,30,STAGES[G.stage].length-30),clamp(y,30,74)];
+}
 function spawnEnemy(type,x,y){
   const d=TYPES[type];
-  const e={kind:type,type,x,y:y??rand(34,72),z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:d.hp,maxHp:d.hp,face:-1,
+  [x,y]=findSpawnSpot(x,y??rand(34,72));
+  const slotIdx=enemies.filter(o=>!o.dead).length;
+  const e={kind:type,type,x,y,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:d.hp,maxHp:d.hp,face:-1,
+    slotSide:d.boss?1:(slotIdx%2===0?1:-1), slotLane:d.boss?0:[-16,14,-6,20,-20,8][slotIdx%6],
     state:'enter',t:0,atkCd:rand(.6,1.4),flash:0,iframes:0,stunned:0,downT:0,walkT:rand(0,9),
     weapon:['bat','pipe','katana','chain','bottle','wrench','crowbar'][Math.floor(Math.random()*7)],hasWeapon:true,phase:1,minionsCalled:false,token:false,dead:false,hitDone:false};
   enemies.push(e); return e;
@@ -691,7 +706,8 @@ function spawnWave(){
   G.gateX = 320 + G.wave*300;
   const comp=st.waves[G.wave];
   comp.forEach((type,i)=>{
-    spawnEnemy(type, clamp(player.x+rand(170,240)+i*36,30,st.length-30), 38+i*14);
+    // wide X stagger + distinct lanes; findSpawnSpot also clears props/enemies
+    spawnEnemy(type, clamp(player.x+185+i*58,30,st.length-30), [36,60,44,68][i%4]);
   });
   showMsg('WAVE '+(G.wave+1),1.1);
 }
@@ -751,9 +767,17 @@ function advanceDialogue(){
   }
   else renderDialogue();
 }
+function skipDialogue(){
+  if(!dialogueActive())return;
+  dlgIdx=dlgLines.length;
+  if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
+  $('dialogue').style.display='none';
+}
 addEventListener('keydown',e=>{ if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space'))advanceDialogue(); });
 { const _dlg=typeof document!=='undefined'&&document.getElementById('dialogue');
-  if(_dlg&&_dlg.addEventListener)_dlg.addEventListener('click',advanceDialogue); }
+  if(_dlg&&_dlg.addEventListener)_dlg.addEventListener('click',advanceDialogue);
+  const _skip=typeof document!=='undefined'&&document.getElementById('dlg-skip');
+  if(_skip&&_skip.addEventListener)_skip.addEventListener('click',e=>{ e.stopPropagation(); skipDialogue(); }); }
 function startStage(idx){
   const st=STAGES[idx];
   G.stage=idx; G.wave=-1; G.camX=0; G.gateX=320; G.timer=99; G.bossSpawned=false; G.goArrow=false;
@@ -786,13 +810,23 @@ function selectHero(kind){
     const card=document.getElementById('hero-'+k);
     if(card&&card.addEventListener)card.addEventListener('click',e=>{ e.stopPropagation(); selectHero(k); beep(660,.06,'square',.05); });
   } }
+function setPaused(v){
+  G.paused=!!v&&G.mode==='play';
+  const o=$('pause-overlay'); if(o&&o.style)o.style.display=G.paused?'flex':'none';
+}
+function togglePause(){ if(G.mode==='play')setPaused(!G.paused); }
+{ const _pb=typeof document!=='undefined'&&document.getElementById('pause-btn');
+  if(_pb&&_pb.addEventListener)_pb.addEventListener('click',e=>{ e.stopPropagation(); togglePause(); });
+  const _rb=typeof document!=='undefined'&&document.getElementById('resume-btn');
+  if(_rb&&_rb.addEventListener)_rb.addEventListener('click',e=>{ e.stopPropagation(); setPaused(false); }); }
 function startGame(){
-  G.score=0; G.lives=3; G.meter=0; G.hits=0; G.mode='play';
+  G.score=0; G.lives=3; G.meter=0; G.hits=0; G.mode='play'; setPaused(false);
   selectHero(player.kind);
   $('overlay').style.display='none';
   startStage(0);
 }
 function gameOver(win){
+  G.paused=false; const _po=$('pause-overlay'); if(_po&&_po.style)_po.style.display='none';
   G.mode=win?'win':'over';
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML=win?'SHIFT<br/>SELESAI!':'GAME<br/>OVER';
@@ -809,11 +843,12 @@ function hurtEnemy(e,dmg,knock,opts={}){
     e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); beep(520,.07,'square',.08,-220); showMsg('DIBLOCK!',.4); return;
   }
   e.hp-=dmg; e.flash=.09; addSpark(e.x,e.y,30); addParticles(e.x,e.y,opts.heavyHit?14:7);
+  G.score+=10; G.lastGain=10; // small score every landed hit; KO adds the big type bonus below
   G.hits++; G.hitsT=2.2; G.meter=clamp(G.meter+(opts.heavyHit?7:4),0,100);
   const heavy=TYPES[e.type].heavy;
   if(e.hp<=0){
     e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*player.face; e.vz=opts.launch?150:70;
-    G.score+=TYPES[e.type].score; SFX.down();
+    G.score+=TYPES[e.type].score; G.lastGain=TYPES[e.type].score; SFX.down();
     if(e.hasWeapon&&e.weapon) dropWeapon(e.weapon,e.x,e.y);
     G.hitStop=Math.max(G.hitStop,.09); G.shake=Math.min(1,G.shake+.45);
     return;
@@ -1032,7 +1067,7 @@ function updateEnemy(e,dt){
   const attackers=enemies.filter(o=>o.token&&!o.dead).length;
   // approach INSIDE attack range (was range+10, so enemies stopped short and never attacked an idle player)
   const wantRange=(e.type==='cobra'||e.type==='vex')?d.range-2:d.range-4;
-  const slot=enemies.indexOf(e); let tx=player.x-e.face*(wantRange+(slot%2)*14), ty=player.y+((slot%3)-1)*13;
+  let tx=player.x+(e.slotSide||1)*(wantRange+((e.slotLane||0)>10?12:0)), ty=clamp(player.y+(e.slotLane||0),30,74);
   if(adx<d.range+6&&Math.abs(dy)<13&&e.atkCd<=0&&(e.token||attackers<2)){
     e.token=true; e.state='windup'; e.t=d.windup*(d.boss&&e.phase>=2?.72:1);
     e.atkCd=d.cd*rand(.85,1.2); return;
@@ -1058,12 +1093,12 @@ function updateEnemy(e,dt){
 // and nobody stands inside the hero. Ellipse metric matches lane depth.
 function separateBodies(){
   const solid=enemies.filter(e=>!e.dead&&e.state!=='grabbed');
-  for(let pass=0;pass<2;pass++){
+  for(let pass=0;pass<3;pass++){
     for(let i=0;i<solid.length;i++)for(let j=i+1;j<solid.length;j++){
       const a=solid[i],b=solid[j];
       if(Math.abs(a.z-b.z)>24)continue;
       let dx=b.x-a.x, dy=(b.y-a.y)*1.8;
-      const minD=(TYPES[a.type].heavy||TYPES[b.type].heavy)?38:32;
+      const minD=(TYPES[a.type].heavy||TYPES[b.type].heavy)?54:46;
       let d=Math.hypot(dx,dy);
       if(d>=minD)continue;
       if(d<.01){ dx=(i%2?1:-1); dy=(j%2?1:-1)*.6; d=Math.hypot(dx,dy); }
@@ -1074,12 +1109,30 @@ function separateBodies(){
       b.x+=dx*push*bw*2*.5; b.y+=dy/1.8*push*bw*2*.5;
       a.y=clamp(a.y,28,78); b.y=clamp(b.y,28,78);
       a.x=clamp(a.x,20,STAGES[G.stage].length-20); b.x=clamp(b.x,20,STAGES[G.stage].length-20);
+      // hard minimum X gap when sharing a lane, so torsos/weapons never stack in one column
+      if(Math.abs(a.y-b.y)<13&&Math.abs(b.x-a.x)<38){
+        const dir=b.x>=a.x?1:-1, need=(38-Math.abs(b.x-a.x))/2;
+        a.x=clamp(a.x-dir*need,20,STAGES[G.stage].length-20);
+        b.x=clamp(b.x+dir*need,20,STAGES[G.stage].length-20);
+      }
+    }
+    // enemies never stand inside barrels/props
+    for(const e of solid){
+      if(e.state==='down')continue;
+      for(const b of barrels){
+        if(b.dead)continue;
+        const dx=e.x-b.x, dy=(e.y-b.y)*1.8, d=Math.hypot(dx,dy), minD=34;
+        if(d>=minD)continue;
+        const ux=d<.01?1:dx/d, uy=d<.01?0:dy/d;
+        e.x=clamp(b.x+ux*minD,20,STAGES[G.stage].length-20);
+        e.y=clamp(b.y+uy*minD/1.8,28,78);
+      }
     }
     if(!player.dead&&player.z<24){
       for(const e of solid){
         if(e.state==='down')continue;
         let dx=e.x-player.x, dy=(e.y-player.y)*1.8;
-        const minD=26; let d=Math.hypot(dx,dy);
+        const minD=31; let d=Math.hypot(dx,dy);
         if(d>=minD)continue;
         if(d<.01){ dx=e.face; dy=0; d=1; }
         const push=(minD-d)/d;
@@ -1182,11 +1235,25 @@ function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
   spr.mesh.position.set(sx,y+z+9,clamp(y/40,-1,2)); spr.mesh.renderOrder=5;
   spr.mat.color.setScalar(1); spr.mat.opacity=opacity;
 }
+let heroMarkerPos={x:0,y:0,ringX:0,ringY:0};
 function drawHero(){
   const kaiSheet=player.kind==='kai'&&player.weapon in WEAPON_ROW&&playerPose().startsWith('idle');
   drawActor(player.kind,player.x,player.y,player.z,player.face,kaiSheet?'swing':playerPose(),1,
     player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,
     playerPose().startsWith('idle')?.26:player.t,true);
+  // marker drawn in the same call as the sprite, from the exact same
+  // x/y/z, so it can never lag a lunge or a jump. Figure centre in the
+  // sheet sits slightly toward facing; head top is ~CHAR_H-9 above feet.
+  if(G.mode==='play'&&!player.dead){
+    const cx=player.x-G.camX+player.face*3;
+    const headY=player.y+player.z+(CHAR_H[player.kind]||62)-9;
+    const bobY=Math.sin(G.time*7)*1.6;
+    heroMarker.visible=true;
+    heroMarker.position.set(cx,headY+8+bobY,3);
+    heroRing.visible=true;
+    heroRing.position.set(cx,player.y-2,-1);
+    heroMarkerPos={x:cx,y:headY+8+bobY,ringX:cx,ringY:player.y-2};
+  } else { heroMarker.visible=false; heroRing.visible=false; }
 }
 let cullFixed=false;
 function render(){
@@ -1224,13 +1291,6 @@ function render(){
     drawPropSprite(player.weapon,player.x+player.face*22,player.y,player.z+30+Math.abs(Math.sin(player.walkT*4.5))*1.6,player.face,true,.5,-.9*player.face);
   else if(player.weapon&&(player.kind!=='kai'||!(player.weapon in WEAPON_ROW))&&playerPose()!=='swing'||player.weapon&&player.kind!=='kai'&&playerPose()==='swing')
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*20),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?18:playerPose()==='swing'?34:27),player.face,true);
-  if(G.mode==='play'&&!player.dead){
-    const bobY=Math.sin(G.time*7)*2.2;
-    heroMarker.visible=true;
-    heroMarker.position.set(player.x-G.camX,player.y+player.z+(CHAR_H[player.kind]||62)+4+bobY,3);
-    heroRing.visible=true;
-    heroRing.position.set(player.x-G.camX,player.y-2,-1);
-  } else { heroMarker.visible=false; heroRing.visible=false; }
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.55);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
@@ -1253,22 +1313,23 @@ function updateHud(){
   $('lives').textContent='×'+Math.max(0,G.lives);
   $('timer').textContent=Math.max(0,Math.ceil(G.timer));
   $('score').textContent='SKOR '+G.score;
-  const cb=$('combo'); cb.textContent=G.hits>1?G.hits+' HITS!':'';
+  const cb=$('combo'); cb.textContent=G.hits>=1?G.hits+(G.hits>1?' HITS!':' HIT!')+' +'+(G.hits*10):'';
   cb.style.cssText='position:absolute;left:50%;right:auto;top:15%;transform:translateX(-50%);color:#d8a43c;font-weight:900;font-size:1.5em;text-shadow:2px 2px 0 #12121c;z-index:7';
   const nearDrop=nearestDrop();
   const pp=$('pickup-prompt');
   if(nearDrop&&G.mode==='play'&&!player.dead&&!dialogueActive()){ pp.style.display='block';
     pp.textContent='E / AMBIL — '+(WEAPONS[nearDrop.type]?.name||(nearDrop.type==='medkit'?'MEDKIT':'MAKANAN')); }
   else pp.style.display='none';
+  const mw=$('meter-wrap'); if(mw&&mw.style)mw.style.display=G.mode==='play'?'flex':'none';
   const mf=$('meter-fill'); mf.style.width=G.meter+'%';
   mf.style.background=G.meter>=100?'#e8e0d0':'#d8a43c';
   $('weapon-label').textContent=player.weapon?WEAPONS[player.weapon].name+' · '+player.weaponDur+'×':'TANGAN KOSONG';
   const boss=enemies.find(e=>TYPES[e.type].boss&&!e.dead);
   const near=boss||enemies.filter(e=>!e.dead).sort((a,b)=>dist2(player,a)-dist2(player,b))[0];
-  if(near){ $('enemy-name').textContent=TYPES[near.type].name;
+  if(near){ $('enemy-name').textContent='TARGET · '+TYPES[near.type].name;
     $('ehp').style.width=clamp(near.hp/near.maxHp*100,0,100)+'%';
     const ep=$('e-portrait'); if(ep&&ep.dataset&&ep.dataset.kind!==near.type)setPortrait(ep,near.type); }
-  else { $('enemy-name').textContent=G.goArrow?'GO →':'—'; $('ehp').style.width='0%'; }
+  else { $('enemy-name').textContent=G.goArrow?'GO →':'TARGET · —'; $('ehp').style.width='0%'; }
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
   if(G.msgT>0&&!dialogueActive()){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
@@ -1290,8 +1351,9 @@ function loop(now){
   }
   if(pressed.Enter&&(G.mode==='title'||G.mode==='over'||G.mode==='win')) startGame();
   if(pressed.KeyM){ muted=!muted; showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
-  if(pressed.Backquote||pressed.KeyP) G.debug=!G.debug;
-  if(G.mode==='play'){
+  if(pressed.Backquote) G.debug=!G.debug;
+  if((pressed.Escape||pressed.KeyP)&&G.mode==='play') togglePause();
+  if(G.mode==='play'&&!G.paused){
     acc+=dt; let n=0;
     while(acc>=STEP&&n<5){ updateWorld(STEP); acc-=STEP; n++; }
     if(n===5)acc=0;
@@ -1304,8 +1366,9 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,selectHero,startGame,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,dialogueActive,
-  get enemies(){return enemies}, get drops(){return drops},
+window.__game={G,player,HEROES,selectHero,startGame,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
+  get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
+  get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // playtest params: ?play=1&stage=0&boss=1&debug=1
 {
