@@ -267,4 +267,10 @@ assert(game.ARMED_RUN_FRAMES.spike===11&&game.ARMED_RUN_FRAMES.vex===10&&game.AR
 game.drops.length=0; game.dropWeapon('bat',game.player.x+30,28);
 assert(game.drops[0].y>=40,'back-lane drop lands on front floor surface y='+game.drops[0].y);
 game.player.y=70; assert(game.nearestDrop()===null,'no pickup prompt when lane far');
+// v53: identity-matched base sheets, 1024x1024 4x4 for every character
+for(const c of ['kai','spike','cobra','gorate','bruno','vex','warden','cutter','landlord']){
+  const buf=fs.readFileSync(new URL('../src/assets/sprites/'+c+'.png',import.meta.url));
+  assert(buf.readUInt32BE(16)===1024&&buf.readUInt32BE(20)===1024&&buf.length>80000,
+    'v53 base sheet '+c+' 1024x1024 ('+buf.length+'b)');
+}
 console.log('ALL SIM TESTS PASSED');
