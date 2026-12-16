@@ -468,7 +468,7 @@ function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0){
   spr.mesh.visible=true;
   spr.mesh.scale.set(flip*w,h,1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-2, clamp(y/40,-1,2));
-  spr.mesh.renderOrder=(front?40:6)+Math.round(80-y); spr.mesh.rotation.z=rot;
+  spr.mesh.renderOrder=(front?40:6)+Math.round(80-y); if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
   spr.mat.opacity=1;
 }
 
