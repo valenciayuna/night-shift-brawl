@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const el = () => ({ style:{}, textContent:'', innerHTML:'', width:0, height:0,
+const el = () => ({ style:{}, parentElement:{style:{}}, textContent:'', innerHTML:'', width:0, height:0,
   getContext:()=>ctxStub });
 const ctxStub = { fillStyle:'', imageSmoothingEnabled:false,
   fillRect(){}, createRadialGradient:()=>({addColorStop(){}}), beginPath(){}, ellipse(){}, arc(){}, fill(){}, moveTo(){}, lineTo(){}, closePath(){}, stroke(){}, save(){}, restore(){}, translate(){}, scale(){} };
@@ -265,7 +265,7 @@ assert(game.drops[0]&&game.drops[0].z===0,'drop stays z=0 on floor lane after 0.
 // v52: armed-run sheets real counts, drops front floor lane
 assert(game.ARMED_RUN_FRAMES.spike===11&&game.ARMED_RUN_FRAMES.vex===10&&game.ARMED_RUN_FRAMES.kai===8,'armed-run frame counts spike11 vex10 kai8');
 game.drops.length=0; game.dropWeapon('bat',game.player.x+30,28);
-assert(game.drops[0].y>=30&&game.drops[0].y<=54,'drop lands on floor surface lane y='+game.drops[0].y);
+assert(game.drops[0].y>=28&&game.drops[0].y<=50,'drop lands on floor surface lane y='+game.drops[0].y);
 game.player.y=70; assert(game.nearestDrop()===null,'no pickup prompt when lane far');
 // v53: identity-matched base sheets, 1024x1024 4x4 for every character
 for(const c of ['kai','spike','cobra','gorate','bruno','vex','warden','cutter','landlord']){
@@ -278,21 +278,21 @@ game.skipDialogue&&game.skipDialogue();
 { const x0=game.player.x; frames(20,['KeyD']); assert(game.player.x>x0+5,'WASD D moves right x '+x0+'->'+game.player.x); }
 { game.player.state='idle'; game.player.t=0; game.player.atkCd=0; frames(2,['KeyJ']);
   assert(['punch1','swing'].includes(game.player.state),'J punches state='+game.player.state); }
-game.player.y=200; frames(3); assert(game.player.y<=64,'hero lane clamped to floor y='+game.player.y);
+game.player.y=200; frames(3); assert(game.player.y<=52,'hero lane clamped to floor y='+game.player.y);
 { const [a,b]=game.enemies; a.dead=b.dead=false; a.state=b.state='idle'; a.x=b.x=game.player.x+120; a.y=b.y=200; a.z=b.z=0;
   frames(6);
-  assert(a.y<=64&&b.y<=64,'enemy lane clamped floor y='+a.y+','+b.y);
+  assert(a.y<=52&&b.y<=52,'enemy lane clamped floor y='+a.y+','+b.y);
   assert(Math.abs(a.x-b.x)>=30||Math.abs(a.y-b.y)>=12,'no exact totem overlap dx='+Math.abs(a.x-b.x)+' dy='+Math.abs(a.y-b.y)); }
 game.drops.length=0; game.dropWeapon('bat',game.player.x+30,200);
-assert(game.drops[0].y<=62&&game.drops[0].z===0,'waist drop forced to floor lane y='+game.drops[0].y);
+assert(game.drops[0].y<=50&&game.drops[0].z===0,'waist drop forced to floor lane y='+game.drops[0].y);
 { const e=game.enemies[0]; e.dead=false; e.state='recover'; e.t=5; e.x=game.player.x-60; e.face=-1; frames(3);
   assert(e.face===1,'idle/recover enemy faces hero'); }
 // v55: drops on feet line, back lane below parapet, enemy steers around drum
 assert(game.FLOOR_BASE_DY===-9,'drop base on actor feet line y-9');
 game.drops.length=0; game.dropWeapon('bottle',game.player.x+30,200);
-assert(game.drops[0].y<=54&&game.drops[0].z===0,'back-lane drop clamped below parapet y='+game.drops[0].y);
+assert(game.drops[0].y<=50&&game.drops[0].z===0,'back-lane drop clamped below parapet y='+game.drops[0].y);
 game.drops.length=0; game.dropWeapon('food',game.player.x+30,-50);
-assert(game.drops[0].y>=30,'front-lane drop clamped on floor y='+game.drops[0].y);
+assert(game.drops[0].y>=28,'front-lane drop clamped on floor y='+game.drops[0].y);
 { game.startGame(); frames(5); game.skipDialogue();
   const e=game.enemies[0]; for(const o of game.enemies)if(o!==e)o.dead=true;
   const b=game.barrels[0]; b.dead=false;
@@ -302,4 +302,34 @@ assert(game.drops[0].y>=30,'front-lane drop clamped on floor y='+game.drops[0].y
   for(let i=0;i<300;i++){ frames(1); if(Math.abs(e.x-b.x)<60)maxLaneShift=Math.max(maxLaneShift,Math.abs(e.y-b.y)); }
   assert(maxLaneShift>=14,'enemy shifts lane around drum shift='+maxLaneShift.toFixed(1)+' ex='+e.x.toFixed(0)+' ey='+e.y.toFixed(0)+' st='+e.state+' mode='+game.G.mode+' dlg='+game.dialogueActive());
   assert(e.x>b.x+30,'enemy not stuck running in place on drum x='+e.x.toFixed(0)+' barrel='+b.x); }
+
+// v56: lane below parapet, hard drum collision + waypoint, crowd separation, GO target bar hidden
+assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor below parapet');
+{ game.startGame(); frames(5); game.skipDialogue();
+  const e=game.enemies[0]; for(const o of game.enemies)if(o!==e)o.dead=true;
+  const b=game.barrels[0]; for(const o of game.barrels)o.dead=true; b.dead=false; b.x=400; b.y=42;
+  game.G.gateX=1200; game.player.x=b.x+150; game.player.y=b.y; game.player.hp=game.player.maxHp; game.player.iframes=999;
+  e.dead=false; e.state='chase'; e.hp=9999; e.maxHp=9999; e.x=b.x-60; e.y=b.y; e.z=0; e.mvx=0; e.mvy=0; e.vx=0; e.vy=0; e.vz=0; e.stunned=0; e.atkCd=99; e['tok'+'en']=false;
+  let passFrame=-1, minEllipse=1e9;
+  for(let i=0;i<720;i++){ frames(1);
+    minEllipse=Math.min(minEllipse,Math.hypot(e.x-b.x,(e.y-b.y)*1.8));
+    if(passFrame<0&&e.x>b.x+40)passFrame=i;
+    if(Math.abs(e.x-game.player.x)<44&&Math.abs(e.y-game.player.y)<22)break; }
+  assert(passFrame>=0&&passFrame<120,'enemy clears drum in <2s frame='+passFrame+' ex='+e.x.toFixed(0));
+  assert(minEllipse>=20,'enemy never inside drum body minEllipse='+minEllipse.toFixed(1));
+  assert(Math.abs(e.x-game.player.x)<60,'enemy reaches idle hero past drum ex='+e.x.toFixed(0)+' px='+game.player.x);
+  assert(e.y<=52&&game.player.y<=52,'back lane feet below parapet ey='+e.y.toFixed(1)); }
+{ // crowd: 4 enemies same point -> no body overlap after separation
+  game.startGame(); frames(5); game.skipDialogue();
+  while(game.enemies.length<4)game.enemies.push({...game.enemies[0]});
+  const crowd=game.enemies.slice(0,4);
+  for(const e of crowd){ e.dead=false; e.state='idle'; e.x=game.player.x+160; e.y=39; e.z=0; e.hp=999; }
+  frames(10);
+  let minPair=1e9;
+  for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)
+    minPair=Math.min(minPair,Math.hypot(crowd[i].x-crowd[j].x,(crowd[i].y-crowd[j].y)*1.8));
+  assert(minPair>=44,'crowd separation no body overlap minPair='+minPair.toFixed(1)); }
+{ for(const e of game.enemies)e.dead=true; frames(3);
+  assert(sandbox.document.getElementById('ehp').parentElement.style.display==='none',
+    'empty target bar hidden during GO'); }
 console.log('ALL SIM TESTS PASSED');

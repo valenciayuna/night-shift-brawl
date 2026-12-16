@@ -263,7 +263,7 @@ function propFrame(name, draw){
 propFrame('bat',(c,x,y)=>{ seg(c,x+16,y+66,x+58,y+58,9,PAL.brown); seg(c,x+48,y+60,x+64,y+57,13,'#8a5f36'); });
 propFrame('pipe',(c,x,y)=>{ seg(c,x+16,y+66,x+62,y+60,6,PAL.grey); px(c,x+56,y+54,10,11,PAL.concrete); });
 propFrame('crate',(c,x,y)=>{ px(c,x+18,y+44,44,44,PAL.brown); px(c,x+18,y+44,44,6,'#8a5f36'); px(c,x+18,y+82,44,6,'#8a5f36'); px(c,x+37,y+44,6,44,'#8a5f36'); px(c,x+18,y+63,44,5,'#54371e'); px(c,x+18,y+44,44,3,PAL.ink); });
-propFrame('spark',(c,x,y)=>{ px(c,x+34,y+42,12,12,PAL.bone); px(c,x+18,y+46,44,4,PAL.gold); px(c,x+38,y+26,5,44,PAL.gold); px(c,x+24,y+32,7,7,PAL.red); px(c,x+50,y+58,7,7,PAL.red); });
+propFrame('spark',(c,x,y)=>{ px(c,x+36,y+44,8,8,PAL.bone); px(c,x+24,y+47,32,3,PAL.gold); px(c,x+38,y+32,4,32,PAL.gold); });
 propFrame('shadow',(c,x,y)=>{ c.fillStyle='rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(x+40,y+88,24,6,0,0,Math.PI*2); c.fill(); });
 
 propFrame('barrel',(c,x,y)=>{ px(c,x+24,y+40,32,48,'#31517a'); px(c,x+24,y+40,32,6,'#4a76a8'); px(c,x+24,y+58,32,5,PAL.ink); px(c,x+24,y+76,32,5,PAL.ink); px(c,x+30,y+46,5,36,'rgba(255,255,255,.25)'); px(c,x+24,y+40,32,3,PAL.ink); });
@@ -758,10 +758,10 @@ const HEROES={
   kai:{name:'KAI',maxHp:100,speed:104,dmgMul:1,cdMul:1},
   vex:{name:'VEX',maxHp:85,speed:134,dmgMul:.75,cdMul:.85}
 };
-const player={kind:'kai',x:70,y:52,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
+const player={kind:'kai',x:70,y:44,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
   combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false};
 let enemies=[], drops=[], projectiles=[], sparks=[], particles=[], barrels=[];
-const LANE_MIN=26,LANE_MAX=64; // floor surface only: feet never on parapet/wall
+const LANE_MIN=26,LANE_MAX=52; // floor only: feet y-9<=43, ring y-2<=50, below parapet face on every stage bg
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
 const shadowPool=[]; for(let i=0;i<20;i++){ const s=makeSprite(34,42); setFrame(s,'shadow'); shadowPool.push(s); }
 
@@ -771,21 +771,21 @@ function addParticles(x,y,n=8,col=null){ for(let i=0;i<n;i++) particles.push({x,
 function findSpawnSpot(x,y){
   // never spawn stacked on another enemy or inside a barrel/prop;
   // try lane shifts before X shifts so wave X-stagger survives
-  const offs=[[0,0],[0,22],[0,-22],[58,0],[-58,0],[58,22],[-58,-22],[116,0],[-116,0],[116,22],[174,0]];
+  const offs=[[0,0],[0,16],[0,-16],[58,0],[-58,0],[58,16],[-58,-16],[116,0],[-116,0],[116,16],[174,0]];
   for(const [ox,oy] of offs){
-    const cx=clamp(x+ox,30,STAGES[G.stage].length-30), cy=clamp(y+oy,26,62);
+    const cx=clamp(x+ox,30,STAGES[G.stage].length-30), cy=clamp(y+oy,LANE_MIN,LANE_MAX);
     const hitEnemy=enemies.some(o=>!o.dead&&Math.abs(o.x-cx)<48&&Math.abs(o.y-cy)<15);
     const hitProp=barrels.some(b=>!b.dead&&Math.abs(b.x-cx)<42&&Math.abs(b.y-cy)<15);
     if(!hitEnemy&&!hitProp)return [cx,cy];
   }
-  return [clamp(x,30,STAGES[G.stage].length-30),clamp(y,26,62)];
+  return [clamp(x,30,STAGES[G.stage].length-30),clamp(y,LANE_MIN,LANE_MAX)];
 }
 function spawnEnemy(type,x,y){
   const d=TYPES[type];
-  [x,y]=findSpawnSpot(x,y??rand(34,62));
+  [x,y]=findSpawnSpot(x,y??rand(32,50));
   const slotIdx=enemies.filter(o=>!o.dead).length;
   const e={kind:type,type,x,y,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:d.hp,maxHp:d.hp,face:-1,
-    slotSide:d.boss?1:(slotIdx%2===0?1:-1), slotLane:d.boss?0:[-12,10,-5,14,-14,6][slotIdx%6],
+    slotSide:d.boss?1:(slotIdx%2===0?1:-1), slotLane:d.boss?0:[-10,8,-4,11,-11,5][slotIdx%6],
     state:'enter',t:0,atkCd:rand(1,1.9),flash:0,iframes:0,stunned:0,downT:0,walkT:rand(0,9),
     weapon:{spike:'bat',cobra:'wrench',vex:'katana',gorate:'chain',bruno:'wrench',warden:'crowbar',cutter:'katana',landlord:'bat'}[type]||'bat',hasWeapon:true,phase:1,minionsCalled:false,token:false,dead:false,hitDone:false};
   enemies.push(e); return e;
@@ -798,7 +798,7 @@ function spawnWave(){
   const comp=st.waves[G.wave];
   comp.forEach((type,i)=>{
     // wide X stagger + distinct lanes; findSpawnSpot also clears props/enemies
-    spawnEnemy(type, clamp(player.x+185+i*58,30,st.length-30), [34,58,42,62][i%4]);
+    spawnEnemy(type, clamp(player.x+185+i*58,30,st.length-30), [32,48,38,52][i%4]);
   });
   G.timer=99; G.lastClear=G.time;
   showMsg('WAVE '+(G.wave+1),1.1);
@@ -807,7 +807,7 @@ function spawnBoss(){
   G.timer=99; G.lastClear=G.time;
   const st=STAGES[G.stage];
   G.bossSpawned=true; G.gateX=st.length-60;
-  const b=spawnEnemy(st.boss, Math.min(player.x+190,st.length-70), 52);
+  const b=spawnEnemy(st.boss, Math.min(player.x+190,st.length-70), 46);
   b.state='bossintro'; b.t=2;
   $('boss-card-name').textContent=TYPES[st.boss].name;
   $('boss-card').style.display='flex'; G.bossCardT=2; SFX.boss();
@@ -882,7 +882,7 @@ function startStage(idx){
   barrels=[{x:240,y:42,hp:22,dead:false,kind:'barrel'},{x:620,y:36,hp:22,dead:false,kind:'trashcan'},
     {x:1010,y:44,hp:22,dead:false,kind:'crate'},{x:1360,y:38,hp:22,dead:false,kind:'box'},
     {x:430,y:34,hp:16,dead:false,kind:'cone'},{x:820,y:34,hp:16,dead:false,kind:'cone'}];
-  Object.assign(player,{x:70,y:52,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
+  Object.assign(player,{x:70,y:44,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
   setStageBg(st.bg);
   $('boss-bar-wrap').style.display='none';
   $('wave-label').textContent=st.name;
@@ -985,7 +985,7 @@ function hurtPlayer(dmg,fromX){
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,54),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
+function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,28,50),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
 function nearestDrop(){
   let best=null,bd=1e9;
   for(const d of drops){ if(d.z>=8)continue;
@@ -1050,8 +1050,8 @@ function playerAttack(kind){
       b.hp-=dmg; hitAny=true; addParticles(b.x,b.y,8);
       if(b.hp<=0){ b.dead=true; G.score+=150; addParticles(b.x,b.y,22); SFX.heavy();
         const roll=Math.random();
-        if(roll<.4) drops.push({type:'food',x:b.x,y:clamp(b.y,30,54),t:25,z:0,vz:0,vx:0});
-        else if(roll<.55) drops.push({type:'medkit',x:b.x,y:clamp(b.y,30,54),t:25,z:0,vz:0,vx:0});
+        if(roll<.4) drops.push({type:'food',x:b.x,y:clamp(b.y,28,50),t:25,z:0,vz:0,vx:0});
+        else if(roll<.55) drops.push({type:'medkit',x:b.x,y:clamp(b.y,28,50),t:25,z:0,vz:0,vx:0});
         else dropWeapon(DROP_WEAPONS[Math.floor(Math.random()*DROP_WEAPONS.length)],b.x,b.y); }
     }
   }
@@ -1172,7 +1172,7 @@ function updateEnemy(e,dt){
     if(e.type==='warden'){
       if(e.phase===1&&frac<.66){ e.phase=2; if(e.hasWeapon){dropWeapon('pipe',e.x,e.y);e.hasWeapon=false;} showMsg('WARDEN MENGAMUK!',1.2); }
       if(e.phase===2&&frac<.33){ e.phase=3; if(!e.minionsCalled){e.minionsCalled=true;
-        spawnEnemy('spike',e.x-120,40); spawnEnemy('spike',e.x+120,60); showMsg('WARDEN MEMANGGIL ANAK BUAH!',1.2);} }
+        spawnEnemy('spike',e.x-120,36); spawnEnemy('spike',e.x+120,48); showMsg('WARDEN MEMANGGIL ANAK BUAH!',1.2);} }
     } else if(frac<.5&&e.phase===1){ e.phase=2; showMsg(d.name+' MARAH!',1.1); }
   }
   const dx=player.x-e.x, dy=player.y-e.y, adx=Math.abs(dx);
@@ -1180,7 +1180,7 @@ function updateEnemy(e,dt){
   const attackers=enemies.filter(o=>o.token&&!o.dead).length;
   // approach INSIDE attack range (was range+10, so enemies stopped short and never attacked an idle player)
   const wantRange=(e.type==='cobra'||e.type==='vex')?d.range-2:d.range-4;
-  let tx=player.x+(e.slotSide||1)*wantRange, ty=clamp(player.y+(e.slotLane||0),30,62);
+  let tx=player.x+(e.slotSide||1)*wantRange, ty=clamp(player.y+(e.slotLane||0),28,50);
   if(adx<d.range+6&&Math.abs(dy)<22&&e.atkCd<=0&&(e.token||attackers<2)){
     e.token=true; e.state='windup'; e.t=d.windup*(d.boss&&e.phase>=2?.72:1);
     e.atkCd=d.cd*rand(.85,1.2); return;
@@ -1188,20 +1188,37 @@ function updateEnemy(e,dt){
   // cutter teleport-dash
   if(e.type==='cutter'&&adx>120&&e.atkCd<=0){ addSpark(e.x,e.y,30); e.x=player.x-e.face*46; e.y=player.y; addSpark(e.x,e.y,30); e.atkCd=1.4; }
   // warden phase2 shoulder rush / landlord approach
-  const speed=d.speed*(d.boss&&e.phase>=2?1.45:1)*(e.type==='cobra'&&adx<130?1.7:1);
-  // steering: never run in place against a drum/prop — shift lane around it
+  const speed=d.speed*(d.boss&&e.phase>=2?1.45:1)*(e.type==='cobra'&&adx<130?1.7:1)*(adx>130?2.2:adx>80?1.8:1); // hurry in from far, never stroll/stuck off-screen
+  // steering: waypoint AROUND drum/prop — go to a point past it on the
+  // side with lane room, so velocity never points into the drum (that was
+  // the 45s run-in-place: separation pushed out, steering pushed back in)
+  let avoidX=1, avoidY=1;
   for(const b of barrels){
     if(b.dead)continue;
-    const ahead=(b.x-e.x)*Math.sign(tx-e.x||1);
-    if(ahead>-6&&ahead<56&&Math.abs(b.y-e.y)<20){
-      const side=e.y>=b.y?1:-1; // stable side: clamp handles lane edges, never flip-flop
-      ty=clamp(b.y+side*24,LANE_MIN,LANE_MAX);
+    const dir=Math.sign(tx-e.x||1), ahead=(b.x-e.x)*dir;
+    if(ahead>-30&&ahead<78&&Math.abs(b.y-e.y)<24&&Math.abs(tx-b.x)>26){
+      const side=b.y>=(LANE_MIN+LANE_MAX)/2?-1:1; // side with room inside lane
+      ty=clamp(b.y+side*17,LANE_MIN,LANE_MAX);
+      if(ahead>-30)tx=b.x+dir*52; // waypoint past the drum first
+      // lane-shift FIRST, creep forward only: full-speed +x into the drum
+      // ellipse just grinds (collision cancels it every frame)
+      if(Math.abs(e.y-ty)>5){ avoidX=.9; avoidY=2.4; }
     }
+  }
+  // stuck watchdog: intent to move but barely displaced -> sidestep hard
+  e.stuckT=(e.stuckT||0)+dt;
+  if(e.stuckT>.5){
+    const moved=Math.hypot(e.x-(e.lastX??e.x),(e.y-(e.lastY??e.y))*1.8);
+    if(Math.hypot(tx-e.x,(ty-e.y)*1.8)>42&&moved<4){
+      e.y=clamp(e.y+(e.y>=(LANE_MIN+LANE_MAX)/2?-17:17),LANE_MIN,LANE_MAX);
+      e.mvy=(e.y>=(LANE_MIN+LANE_MAX)/2?-1:1)*speed*.8;
+    }
+    e.stuckT=0; e.lastX=e.x; e.lastY=e.y;
   }
   const dist=Math.hypot(tx-e.x,(ty-e.y)*1.8);
   const arrive=clamp(dist/70,.25,1); // slow into their slot
-  const wantX=(Math.abs(tx-e.x)>3?clamp(tx-e.x,-1,1):0)*speed*arrive;
-  const wantY=(Math.abs(ty-e.y)>2.5?clamp(ty-e.y,-1,1):0)*speed*.55*arrive;
+  const wantX=(Math.abs(tx-e.x)>3?clamp(tx-e.x,-1,1):0)*speed*arrive*avoidX;
+  const wantY=(Math.abs(ty-e.y)>2.5?clamp(ty-e.y,-1,1):0)*speed*.55*arrive*avoidY;
   const ease=1-Math.exp(-8*dt); // ~125ms accel/friction, no snap start/stop
   e.mvx=lerp(e.mvx,wantX,ease); e.mvy=lerp(e.mvy,wantY,ease);
   e.x+=e.mvx*dt; e.y+=e.mvy*dt;
@@ -1215,12 +1232,12 @@ function updateEnemy(e,dt){
 // and nobody stands inside the hero. Ellipse metric matches lane depth.
 function separateBodies(){
   const solid=enemies.filter(e=>!e.dead&&e.state!=='grabbed');
-  for(let pass=0;pass<3;pass++){
+  for(let pass=0;pass<4;pass++){
     for(let i=0;i<solid.length;i++)for(let j=i+1;j<solid.length;j++){
       const a=solid[i],b=solid[j];
       if(Math.abs(a.z-b.z)>24)continue;
       let dx=b.x-a.x, dy=(b.y-a.y)*1.8;
-      const minD=(TYPES[a.type].heavy||TYPES[b.type].heavy)?54:46;
+      const minD=(TYPES[a.type].heavy||TYPES[b.type].heavy)?60:52;
       let d=Math.hypot(dx,dy);
       if(d>=minD)continue;
       if(d<.01){ dx=(i%2?1:-1); dy=(j%2?1:-1)*.6; d=Math.hypot(dx,dy); }
@@ -1232,22 +1249,30 @@ function separateBodies(){
       a.y=clamp(a.y,LANE_MIN,LANE_MAX); b.y=clamp(b.y,LANE_MIN,LANE_MAX);
       a.x=clamp(a.x,20,STAGES[G.stage].length-20); b.x=clamp(b.x,20,STAGES[G.stage].length-20);
       // hard minimum X gap when sharing a lane, so torsos/weapons never stack in one column
-      if(Math.abs(a.y-b.y)<13&&Math.abs(b.x-a.x)<38){
-        const dir=b.x>=a.x?1:-1, need=(38-Math.abs(b.x-a.x))/2;
+      if(Math.abs(a.y-b.y)<13&&Math.abs(b.x-a.x)<44){
+        const dir=b.x>=a.x?1:-1, need=(44-Math.abs(b.x-a.x))/2;
         a.x=clamp(a.x-dir*need,20,STAGES[G.stage].length-20);
         b.x=clamp(b.x+dir*need,20,STAGES[G.stage].length-20);
       }
     }
-    // enemies never stand inside barrels/props
-    for(const e of solid){
-      if(e.state==='down')continue;
+    // HARD prop collision: nobody (enemy or hero) stands inside a drum;
+    // push out along ellipse normal and cancel velocity into the prop so
+    // steering slides around instead of grinding in place
+    for(const e of [...solid,player]){
+      if(e.state==='down'||e.dead||(e.z||0)>20)continue;
       for(const b of barrels){
         if(b.dead)continue;
-        const dx=e.x-b.x, dy=(e.y-b.y)*1.8, d=Math.hypot(dx,dy), minD=34;
-        if(d>=minD)continue;
-        const ux=d<.01?1:dx/d, uy=d<.01?0:dy/d;
-        e.x=clamp(b.x+ux*minD,20,STAGES[G.stage].length-20);
-        e.y=clamp(b.y+uy*minD/1.8,LANE_MIN,LANE_MAX);
+        // box footprint (ellipse needed 22 lane clearance; lane is only 26
+        // deep, so a drum at y42 sealed the whole floor). Push out along
+        // the smallest penetration axis; lane diff >=12 passes cleanly.
+        const hw=b.kind==='cone'?11:(b.kind==='crate'||b.kind==='box')?19:17, hl=12;
+        const dx=e.x-b.x, dy=e.y-b.y;
+        if(Math.abs(dx)>=hw||Math.abs(dy)>=hl)continue;
+        const penX=hw-Math.abs(dx), penY=hl-Math.abs(dy);
+        if(penY<=penX){ e.y=clamp(b.y+(dy>=0?hl:-hl),LANE_MIN,LANE_MAX);
+          if(Math.sign(e.mvy||0)!==Math.sign(dy||1))e.mvy=0; }
+        else { e.x=clamp(b.x+(dx>=0?hw:-hw),20,STAGES[G.stage].length-20);
+          if(Math.sign(e.mvx||0)!==Math.sign(dx||1))e.mvx=0; }
       }
     }
     if(!player.dead&&player.z<24){
@@ -1267,10 +1292,10 @@ function separateBodies(){
   // hard resolve: exact totem overlap is impossible even at walls/dialogue spawn
   for(let i=0;i<solid.length;i++)for(let j=i+1;j<solid.length;j++){
     const a=solid[i],b=solid[j];
-    if(Math.abs(a.x-b.x)<34&&Math.abs(a.y-b.y)<12){
+    if(Math.abs(a.x-b.x)<40&&Math.abs(a.y-b.y)<12){
       const dir=b.x>=a.x?1:-1;
-      b.x=clamp(a.x+dir*38,20,STAGES[G.stage].length-20);
-      if(Math.abs(a.x-b.x)<34)b.y=clamp(a.y+(a.y<45?16:-16),LANE_MIN,LANE_MAX);
+      b.x=clamp(a.x+dir*44,20,STAGES[G.stage].length-20);
+      if(Math.abs(a.x-b.x)<40)b.y=clamp(a.y+(a.y<39?15:-15),LANE_MIN,LANE_MAX);
     }
     a.y=clamp(a.y,LANE_MIN,LANE_MAX); b.y=clamp(b.y,LANE_MIN,LANE_MAX);
   }
@@ -1447,11 +1472,11 @@ function render(){
   if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,1,(playerPose()==='swing'?.55:player.weapon==='bottle'?-.15:-.75)*player.face,player.weapon!=='crate');
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
-  for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.3);
-  for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32,1,1,pt.col);
+  for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.24);
+  for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.2,1,1,pt.col);
   if(G.goArrow&&Math.floor(G.time*3)%2===0){
-    // GO arrow at right edge
-    drawProp('spark',G.camX+W-24,64,54,1.5);
+    // small GO chevron spark at right edge, lane height
+    drawProp('spark',G.camX+W-18,40,26,.55);
   }
   for(let i=sprIdx;i<sprPool.length;i++)sprPool[i].mesh.visible=false;
   for(const kind in charPools)for(let i=charIdxByKind[kind]||0;i<charPools[kind].length;i++)charPools[kind][i].mesh.visible=false;
@@ -1481,10 +1506,14 @@ function updateHud(){
   $('weapon-label').textContent=player.weapon?WEAPONS[player.weapon].name+' · '+player.weaponDur+'×':'TANGAN KOSONG';
   const boss=enemies.find(e=>TYPES[e.type].boss&&!e.dead);
   const near=boss||enemies.filter(e=>!e.dead).sort((a,b)=>dist2(player,a)-dist2(player,b))[0];
+  // hide empty target bar/name/portrait during GO (score row stays)
+  for(const id of ['enemy-name','ehp','e-portrait']){ const el=$(id);
+    const host=id==='e-portrait'?el:(el&&el.parentElement);
+    if(host&&host.style)host.style.display=near?'':'none'; }
   if(near){ $('enemy-name').textContent='TARGET · '+TYPES[near.type].name;
     $('ehp').style.width=clamp(near.hp/near.maxHp*100,0,100)+'%';
     const ep=$('e-portrait'); if(ep&&ep.dataset&&ep.dataset.kind!==near.type)setPortrait(ep,near.type); }
-  else { $('enemy-name').textContent=G.goArrow?'GO →':'TARGET · —'; $('ehp').style.width='0%'; }
+  else { $('enemy-name').textContent=''; $('ehp').style.width='0%'; }
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
   if(G.msgT>0&&!dialogueActive()){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
@@ -1525,7 +1554,7 @@ requestAnimationFrame(loop);
 // hooks for automated playtest / verification
 window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
-  get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
+  LANE_MIN,LANE_MAX,get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // playtest params: ?play=1&stage=0&boss=1&debug=1
 {
