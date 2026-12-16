@@ -459,16 +459,16 @@ function drawShadow(x,y,w=46){
   m.visible=true; m.scale.set(w/46,1,1);
   m.position.set(x-G.camX,y-2,-1);
 }
-function drawPropSprite(name,x,y,z=0,flip=1,front=false){
+function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0){
   const pool=propPools[name]; if(!pool)return;
   const idx=propIdx[name]||0; if(idx>=pool.length)return;
   propIdx[name]=idx+1;
   const spr=pool[idx], img=propTex[name].image;
-  const h=PROP_H[name]||20, w=img&&img.width?h*img.width/img.height:h;
+  const h=(PROP_H[name]||20)*scale, w=img&&img.width?h*img.width/img.height:h;
   spr.mesh.visible=true;
   spr.mesh.scale.set(flip*w,h,1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-2, clamp(y/40,-1,2));
-  spr.mesh.renderOrder=(front?40:6)+Math.round(80-y);
+  spr.mesh.renderOrder=(front?40:6)+Math.round(80-y); spr.mesh.rotation.z=rot;
   spr.mat.opacity=1;
 }
 
@@ -1046,7 +1046,9 @@ function render(){
   for(const e of actors){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,(player.weapon in WEAPON_ROW&&(playerPose().startsWith('idle')||playerPose().startsWith('walk')))?'swing':playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,(playerPose().startsWith('idle')||playerPose().startsWith('walk'))?.26:player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
-    if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
+    if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk'))
+      drawPropSprite(e.weapon,e.x+e.face*15,e.y,e.z+24+Math.sin(e.walkT*3)*2,e.face,true,.62,-.55*e.face);
+    else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
       drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+27,e.face,true);
     
   }
