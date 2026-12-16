@@ -391,7 +391,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const spr=runPools[kind][idx];
     const nFrames=RUN_FRAMES[kind]||8;
     const frame=Math.floor(walkT*1.5)%nFrames;
-    spr.tex.offset.set(frame/nFrames,0);
+    spr.tex.offset.set(frame/nFrames,0); spr.tex.needsUpdate=true;
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
     spr.mesh.scale.set(face*h*(288/256)*(1.18-y/300),h*(1.18-y/300),1);
