@@ -110,7 +110,7 @@ assert(sandbox.document.getElementById('pause-overlay').style.display==='none','
 // hero marker glued to body/feet incl jump z
 game.player.x=150; game.player.y=52; game.player.z=40; game.player.vz=0; game.player.face=1;
 frames(1);
-assert(Math.abs(game.heroMarkerPos.ringX-(game.player.x-game.G.camX+3))<.01,'marker ring centred on hero feet');
+assert(Math.abs(game.heroMarkerPos.ringX-(game.player.x-game.G.camX))<.01,'marker ring centred on hero feet');
 assert(game.heroMarkerPos.y-(game.player.y+game.player.z)>52&&game.heroMarkerPos.y-(game.player.y+game.player.z)<66,'marker follows jump height, just over head');
 game.player.z=0;
 // i-frames: translucent, never invisible
