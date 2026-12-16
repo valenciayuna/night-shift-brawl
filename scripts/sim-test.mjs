@@ -12,7 +12,7 @@ let rafCb = null; const keyHandlers = {};
 class Tex { constructor(){ this.repeat={set(){}}; this.offset={set(){}}; } clone(){ return new Tex(); } dispose(){} }
 class Mesh { constructor(){ this.position={set(x,y,z){this.x=x;this.y=y;this.z=z}};
   this.scale={set(x,y,z){this.x=x;this.y=y}}; this.visible=false;
-  this.material={map:null,color:{setScalar(){},set(){}},opacity:1}; } }
+  this.material={map:null,color:{setScalar(){},set(){},setRGB(){}},opacity:1}; } }
 const THREE = {
   WebGLRenderer: class { constructor(){ this.info={render:{calls:42}}; }
     setPixelRatio(){} setSize(){} render(){} },
@@ -20,7 +20,7 @@ const THREE = {
   Color: class { constructor(c){ this.c=c; } },
   OrthographicCamera: class { constructor(){ this.position={}; } },
   CanvasTexture: Tex, TextureLoader: class { load(){ return new Tex(); } }, SRGBColorSpace: 'srgb', LinearFilter: 1, LinearMipmapLinearFilter: 2,
-  MeshBasicMaterial: class { constructor(o){ Object.assign(this,o); this.color={setScalar(){},set(){}}; } },
+  MeshBasicMaterial: class { constructor(o){ Object.assign(this,o); this.color={setScalar(){},set(){},setRGB(){}}; } },
   PlaneGeometry: class {},
   Mesh,
   NearestFilter: 1, RepeatWrapping: 2, SRGBColorSpace: 3
@@ -44,7 +44,7 @@ sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'');
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -167,6 +167,17 @@ function clearWave(label){
   if(game.enemies.some(e=>!e.dead)) console.log('STUCK',label,game.enemies.map(e=>[e.type,e.hp,e.state,e.x|0,e.y|0]),'player',game.player.state,game.player.weapon,game.player.grabbed?.type);
   assert(!game.enemies.some(e=>!e.dead), label+' cleared');
 }
+// v48: signature weapon matches armed sheet; token released on hit; swap drops old
+{ const e=game.enemies[0]; assert(e.weapon==='bat','Spike signature weapon bat (got '+e.weapon+')');
+  e.token=true; e.state='windup'; e.hp=500;
+  game.player.x=e.x-24; game.player.y=e.y; game.player.face=1; game.player.atkCd=0;
+  game.playerAttack('punch'); frames(2);
+  assert(e.token===false,'attack token released when interrupted by hit'); e.hp=42; }
+{ game.player.weapon='katana'; game.player.weaponDur=5;
+  game.drops.push({type:'pipe',x:game.player.x,y:game.player.y,t:14,z:0,vz:0,vx:0});
+  frames(12); frames(2,['KeyE']);
+  assert(game.player.weapon==='pipe'&&game.drops.some(d=>d.type==='katana'),'swap drops old weapon instead of vanishing w='+game.player.weapon+' drops='+game.drops.map(d=>d.type+'@'+d.z).join(',')+' z='+game.player.z+' st='+game.player.state);
+  game.player.weapon=null; game.drops.length=0; }
 clearWave('wave 1');
 console.log('score after wave1', game.G.score, 'drops', game.drops.length);
 assert(game.G.score>=200,'score rose on KOs (2 Spike = 200+)');
@@ -189,4 +200,13 @@ for(let s=0;s<6 && game.G.mode==="play";s++){
 console.log('final:', JSON.stringify(game.metrics()));
 assert(game.G.mode==='win','game is beatable end to end (win state)');
 assert(game.G.score>3000,'score accumulated: '+game.G.score);
+// Vex has her own story + weapon sheets (not Kai renamed, not bat overlay)
+autoDlg=false; game.selectHero('vex'); game.startGame(); frames(5);
+assert(game.dialogueActive(),'Vex stage 1 dialogue opens');
+assert(sandbox.document.getElementById('dlg-name').textContent==='VEX','Vex dialogue speaker is VEX');
+game.skipDialogue();
+game.player.weapon='katana'; game.player.weaponDur=5; game.player.atkCd=0;
+game.playerAttack('punch');
+assert(game.player.state==='swing','Vex katana attack uses swing state (sheet row)');
+frames(30);
 console.log('ALL SIM TESTS PASSED');

@@ -131,3 +131,10 @@ body.touch #pause-btn{display:flex;position:fixed;top:calc(10px + env(safe-area-
 #dlg-skip{pointer-events:auto;cursor:pointer;background:#12121c;color:#d8a43c;border:2px solid #d8a43c;
  font:bold .82em "Courier New",monospace;letter-spacing:.12em;padding:.35em .8em}
 #dlg-skip:active{background:#d8a43c;color:#12121c}
+
+/* v48 audit fixes */
+body.touch:not(.playing) #touch-ui{display:none}
+body.touch:not(.playing) #pause-btn{display:none}
+#enemy-name{font-size:.92em}
+#dialogue{z-index:40}
+@media (max-height:500px){#title{font-size:3.2em}.hero-face{width:2.4em;height:2.4em}#controls{font-size:.78em;line-height:1.45}#overlay{gap:.4em}}
