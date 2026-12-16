@@ -706,7 +706,7 @@ function musicTick(){
   if(key!==musicThemeKey){ musicThemeKey=key; musicStep=0; restartMusicTimer(th.step); }
   const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.12:1;
   if(th.bass[i])beep(th.bass[i],.22,'triangle',.11*duck);
-  if(th.lead[i])beep(th.lead[i],.15,'square',.028*duck);
+  if(th.lead[i])beep(th.lead[i],.15,'triangle',.02*duck); // triangle lead: square read as vocal formant
   if(i%4===0)noiseHit(.09,.05*duck,false);          // kick thump
   if(i%4===2)noiseHit(.05,.035*duck,false);         // snare-ish
   if(i%2===1)noiseHit(.03,.012*duck,true);          // hat
@@ -856,7 +856,7 @@ function spawnWave(){
     spawnEnemy(type, clamp(player.x+185+i*58,30,st.length-30), [32,48,38,52][i%4]);
   });
   G.timer=99; G.lastClear=G.time;
-  showMsg('WAVE '+(G.wave+1),1.1);
+  G.pendingWaveMsg='WAVE '+(G.wave+1); // shown after any dialogue that follows, never expires behind it
   if(G.wave===2)showScene('mid'); // mid-stage story beat, fight freezes
 }
 function spawnBoss(){
@@ -902,7 +902,7 @@ function showDialogue(idx){ return showScene('intro',null,idx); }
 function stopDub(){
   dubToken++; // invalidate any pending play(): it must never start after dialogue closes
   if(dubAudio){ const a=dubAudio; dubAudio=null;
-    try{a.pause(); a.removeAttribute('src'); a.load();}catch(e){} }
+    try{a.volume=0; a.pause(); a.removeAttribute('src'); a.load();}catch(e){} }
   if(typeof speechSynthesis!=='undefined')try{speechSynthesis.cancel();}catch(e){}
 }
 function playDub(line){
@@ -1658,6 +1658,7 @@ function updateHud(){
   // bottom boss HP bar hidden while story dialogue is up (name must not bleed through the box)
   $('boss-bar-wrap').style.display=(boss&&!dialogueActive())?'block':'none';
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
+  if(G.pendingWaveMsg&&!dialogueActive()){ showMsg(G.pendingWaveMsg,1.1); G.pendingWaveMsg=null; }
   if(G.msgT>0){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
     $('debug').style.display='block';

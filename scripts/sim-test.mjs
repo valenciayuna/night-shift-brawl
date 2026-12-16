@@ -513,3 +513,18 @@ console.log('ALL SIM TESTS PASSED');
   assert(sandbox.document.getElementById('boss-card').style.display==='none','v66 boss banner hidden at menu');
   console.log('ok - v66 full-audit asserts');
 }
+// v67: no vocal-like lead, wave banner after dialogue
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(main.includes("beep(th.lead[i],.15,'triangle'"),'v67 lead triangle not square formant');
+  assert(main.includes('a.volume=0; a.pause()'),'v67 dub hard-stop volume 0');
+  game.selectHero('kai'); game.startGame(); frames(5);
+  assert(game.dialogueActive(),'v67 intro dialogue open');
+  assert(game.G.pendingWaveMsg==='WAVE 1','v67 wave banner pending behind dialogue');
+  frames(120);
+  assert(game.G.pendingWaveMsg==='WAVE 1','v67 banner does not expire behind dialogue');
+  game.skipDialogue(); frames(3);
+  assert(!game.G.pendingWaveMsg&&sandbox.document.getElementById('message').textContent==='WAVE 1',
+    'v67 WAVE 1 banner shows after dialogue closes');
+  console.log('ok - v67 vocal/banner asserts');
+}
