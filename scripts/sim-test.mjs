@@ -209,4 +209,14 @@ game.player.weapon='katana'; game.player.weaponDur=5; game.player.atkCd=0;
 game.playerAttack('punch');
 assert(game.player.state==='swing','Vex katana attack uses swing state (sheet row)');
 frames(30);
+// v49: durability only spent on a hit, not on a whiff
+game.player.weapon='bat'; game.player.weaponDur=7; game.player.atkCd=0;
+game.player.x=60; game.player.y=30; game.player.face=1;
+for(const e of game.enemies)e.x=900;
+game.playerAttack('punch');
+assert(game.player.weaponDur===7,'whiffed swing keeps durability');
+const tgt=game.enemies.find(e=>!e.dead)||game.enemies[0];
+if(tgt){ tgt.x=game.player.x+24; tgt.y=game.player.y; tgt.dead=false; tgt.state='idle'; tgt.hp=99; }
+game.player.atkCd=0; game.playerAttack('punch');
+assert(game.player.weaponDur===6,'landed swing spends 1 durability');
 console.log('ALL SIM TESTS PASSED');

@@ -378,13 +378,25 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   if(hero&&(kind==='kai'||kind==='vex')&&(pose==='swing'||pose==='idle0')&&weapon in WEAPON_ROW){
     const spr=kaiWeaponPool.find(w=>w.kind===kind&&w.sheet===WEAPON_SHEET[weapon]&&!w.mesh.visible)||kaiWeaponPool[0];
     kaiWeaponIdx++;
-    const frame=pose==='idle0'?0:clamp(Math.floor((0.26-atkT)/0.26*4),0,3);
+    const pr=clamp((0.26-atkT)/0.26,0,1);
+    const STYLE={bat:'arc',pipe:'arc',katana:'diag',chain:'whirl',wrench:'chop',crowbar:'chop',bottle:'smash',brick:'throw',soda:'throw',crate:'throw'}[weapon]||'arc';
+    const frame=pose==='idle0'?0:
+      STYLE==='diag'?[0,0,2,3][clamp(Math.floor(pr*4),0,3)]:      // katana: hold draw, fast diagonal cut
+      STYLE==='whirl'?[0,1,2,1][clamp(Math.floor(pr*4),0,3)]:     // chain: circular whirl, loops back
+      STYLE==='chop'?[1,1,2,3][clamp(Math.floor(pr*4),0,3)]:      // wrench/crowbar: raised, vertical chop
+      STYLE==='smash'?[0,1,2,2][clamp(Math.floor(pr*4),0,3)]:     // bottle: overhead smash, shatter hold
+      clamp(Math.floor(pr*4),0,3);                                // bat/pipe horizontal arc, throws
     const row=(kind==='vex'&&weapon==='crate')?1:WEAPON_ROW[weapon];
     spr.tex.offset.set(frame*.25+.001,1-(row+1)*.25+.001); spr.tex.needsUpdate=true;
     const h=CHAR_H[kind];
     spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
+    const arc=pose==='swing'?Math.sin(pr*Math.PI):0;
+    const rot=pose!=='swing'?0:face*({arc:-.22*arc,diag:-.34*pr,whirl:Math.sin(pr*Math.PI*2)*.18,chop:.3*Math.sin(pr*Math.PI),smash:.26*arc,throw:-.12*arc}[STYLE]||0);
+    const ox=pose==='swing'?face*({arc:5*arc,diag:7*pr,whirl:2*arc,chop:1,smash:3*arc,throw:4*pr}[STYLE]||0):0;
+    const oy=pose==='swing'?({arc:2*arc,diag:-3*pr,whirl:3*arc,chop:5*arc,smash:4*arc,throw:2*arc}[STYLE]||0):0;
     spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
-    spr.mesh.position.set(x-G.camX,y+z+h/2-9-(pose==='down'?16:0),clamp(y/40,-1,2));
+    if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
+    spr.mesh.position.set(x-G.camX+ox,y+z+h/2-9+oy,clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
@@ -438,8 +450,10 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
 const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chain:propChain,
   katana:propKatana,bottle:propBottle,wrench:propWrench,cone:propCone,trashcan:propTrashcan,
   box:propBox,food:propFood,soda:propSoda,medkit:propMedkit,crowbar:propCrowbar,brick:propBrick};
-const PROP_H={barrel:34,crate:30,bat:16,pipe:15,chain:20,katana:14,bottle:20,wrench:15,cone:26,
-  trashcan:32,box:28,food:13,soda:15,medkit:15,crowbar:14,brick:14};
+// longest-dimension length in world units (hero ~62 tall): a bat is ~2/3 body
+// everywhere — floor, idle hand and swing all read the same size
+const PROP_H={barrel:34,crate:28,bat:42,pipe:40,chain:30,katana:44,bottle:17,wrench:25,cone:26,
+  trashcan:32,box:28,food:16,soda:14,medkit:17,crowbar:36,brick:18};
 const propTex={};
 for(const [name,src] of Object.entries(PROP_SRC)){
   const t=new THREE.TextureLoader().load(src);
@@ -485,7 +499,8 @@ function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0,held=false
   const idx=propIdx[name]||0; if(idx>=pool.length)return;
   propIdx[name]=idx+1;
   const spr=pool[idx], img=propTex[name].image;
-  const h=(PROP_H[name]||20)*scale, w=img&&img.width?h*img.width/img.height:h;
+  const len=(PROP_H[name]||20)*scale, ar=img&&img.width?img.width/img.height:1;
+  const w=ar>=1?len:len*ar, h=ar>=1?len/ar:len;
   spr.mesh.visible=true;
   spr.mesh.scale.set(flip*w,h,1);
   // held: grip point (not prop centre) sits in the fist, prop extends along rot
@@ -946,7 +961,6 @@ function playerAttack(kind){
       projectiles.push({type:player.weapon,x:player.x+player.face*18,y:player.y,z:30,vx:player.face*330,t:1.1,from:'player'});
       player.weapon=null; player.atkCd=cd; SFX.heavy(); return;
     }
-    player.weaponDur--; if(player.weaponDur<=0){ showMsg('SENJATA PATAH!',.8); player.weapon=null; }
   } else if(kind==='kick'){
     dmg=11; range=38; cd=.42; knock=165; opts={launch:true,heavyHit:true};
     player.state='kick'; player.t=.3; player.combo=0;
@@ -957,6 +971,7 @@ function playerAttack(kind){
     player.state='punch'+player.combo; player.t=.24;
     player.x+=player.face*5;
   }
+  const swungWeapon=player.weapon;
   dmg=Math.max(1,Math.round(dmg*HEROES[player.kind].dmgMul));
   player.atkCd=cd*HEROES[player.kind].cdMul;
   let hitAny=false;
@@ -980,6 +995,7 @@ function playerAttack(kind){
       if(!player.weapon&&kind==='punch'&&player.combo<3) break; // single target early combo, crowd on finisher/weapon
     }
   }
+  if(hitAny&&swungWeapon&&player.weapon===swungWeapon){ player.weaponDur--; if(player.weaponDur<=0){ showMsg('SENJATA PATAH!',.8); player.weapon=null; } }
   if(!hitAny) beep(500,.04,'square',.018,-220);
 }
 
@@ -1306,15 +1322,15 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawHero(); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*20,e.y,e.z+34+Math.abs(Math.sin(e.walkT*4.5))*1.6,e.face,true,.85,-.75*e.face,true);
+      drawPropSprite(e.weapon,e.x+e.face*15,e.y,e.z+29+Math.abs(Math.sin(e.walkT*4.5))*1.6,e.face,true,.68,-.45*e.face,true);
     else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
-      drawPropSprite(e.weapon,e.x+e.face*18,e.y,e.z+32,e.face,true,.85,(e.state==='windup'?-2.2:e.state==='strike'?.5:-.75)*e.face,true);
+      drawPropSprite(e.weapon,e.x+e.face*15,e.y,e.z+29,e.face,true,.68,(e.state==='windup'?-1.9:e.state==='strike'?.45:-.45)*e.face,true);
     
   }
   if(!playerDrawn) drawHero();
   
   if(player.weapon&&playerPose().startsWith('walk')&&!(player.kind==='vex'&&(player.weapon==='bat'||player.weapon==='katana')))
-    drawPropSprite(player.weapon,player.x+player.face*20,player.y,player.z+34+Math.abs(Math.sin(player.walkT*4.5))*1.6,player.face,true,.85,-.75*player.face,true);
+    drawPropSprite(player.weapon,player.x+player.face*15,player.y,player.z+29+Math.abs(Math.sin(player.walkT*4.5))*1.6,player.face,true,.68,-.45*player.face,true);
   else if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing')
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,player.weapon==='crate'?1:.85,(playerPose()==='swing'?.55:-.75)*player.face,player.weapon!=='crate');
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
