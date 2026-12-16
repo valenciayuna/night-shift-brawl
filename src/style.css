@@ -94,3 +94,11 @@ body.touch #hint{display:none}
 #dlg-name{color:#d8a43c;font-weight:900;letter-spacing:.1em}
 #dlg-text{color:#f2ead8;font-size:1.05em;margin:.3em 0}
 #dlg-next{text-align:right;color:#9fb4d8;font-size:.8em}
+
+/* story dialogue: slide up per speaker, portrait pop, blinking next hint */
+#dialogue{animation:dlg-in .22s ease-out}
+@keyframes dlg-in{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
+#dlg-portrait{animation:dlg-pop .22s ease-out}
+@keyframes dlg-pop{from{transform:scale(.92)}to{transform:scale(1)}}
+#dlg-next{animation:blink 1s steps(2) infinite}
+#dlg-body{flex:1;min-width:0}

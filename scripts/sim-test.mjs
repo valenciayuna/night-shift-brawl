@@ -30,7 +30,9 @@ const OrigMesh = Mesh;
 THREE.Mesh = class extends OrigMesh { constructor(geo,mat){ super(); this.material=mat; } };
 
 const sandbox = {
-  console, performance, setTimeout, setInterval:()=>0, Math, JSON, URLSearchParams, THREE,
+  console, performance, setTimeout, clearInterval, Math, JSON, URLSearchParams, THREE,
+  // unref so the game's music/typewriter intervals cannot hang the test process
+  setInterval:(fn,ms)=>{ const t=setInterval(fn,ms); if(t.unref)t.unref(); return t; },
   innerWidth:1280, innerHeight:720,
   document:{ getElementById:id=>elements[id]??=el(),
              createElement:()=>el() },
@@ -48,9 +50,14 @@ vm.runInContext(code, sandbox, { filename:'main.js' });
 const game = sandbox.__game;
 if(!game) throw new Error('__game hooks missing');
 let now = 1000;
+let autoDlg = false; // after the dialogue-pause assert, act like a player tapping through story lines
+function dismissDialogue(){
+  let guard=0;
+  while(game.dialogueActive() && guard++<20) game.advanceDialogue(); // complete line, then advance
+}
 function frames(n, keysDown=[]){
   for(const code2 of keysDown) keyHandlers.keydown({code:code2, preventDefault(){}});
-  for(let i=0;i<n;i++){ now += 1000/60; const cb=rafCb; rafCb=null; cb(now); }
+  for(let i=0;i<n;i++){ if(autoDlg) dismissDialogue(); now += 1000/60; const cb=rafCb; rafCb=null; cb(now); }
   for(const code2 of keysDown) keyHandlers.keyup({code:code2});
 }
 function assert(cond,msg){ if(!cond) throw new Error('FAIL: '+msg); console.log('ok -',msg); }
@@ -60,6 +67,16 @@ assert(game.metrics().mode==='title','title screen loads');
 game.startGame(); frames(30);
 assert(game.metrics().alive===2,'stage 1 wave 1 spawns 2 Spike');
 assert(game.player.hp===100,'player starts full HP');
+// story dialogue must freeze the fight while it is on screen
+assert(game.dialogueActive(),'stage 1 opens with story dialogue');
+const frozenX = game.enemies.map(e=>e.x);
+frames(120);
+assert(game.enemies.every((e,i)=>e.x===frozenX[i]),'enemies stay frozen during dialogue');
+assert(game.player.hp===100,'player takes no damage during dialogue');
+dismissDialogue(); autoDlg = true;
+assert(!game.dialogueActive(),'dialogue dismisses with advance taps');
+frames(30);
+assert(game.enemies.some((e,i)=>e.x!==frozenX[i]),'enemies move again after dialogue');
 
 // fight: teleport next to each enemy and combo until wave clears (max ~90s sim)
 function clearWave(label){

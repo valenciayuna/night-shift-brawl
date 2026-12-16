@@ -393,9 +393,12 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const frame=Math.floor(walkT*1.5)%nFrames;
     spr.tex.offset.set(frame/nFrames,0); spr.tex.needsUpdate=true;
     const h=CHAR_H[kind]||64;
+    // body bob synced to the stride so the run reads as weight shifting,
+    // not a cutout gliding; the held-weapon prop uses the same phase
+    const bob=Math.abs(Math.sin(walkT*4.5))*1.6;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
     spr.mesh.scale.set(face*h*(288/256)*(1.18-y/300),h*(1.18-y/300),1);
-    spr.mesh.position.set(x-G.camX, y+z+h/2-9, clamp(y/40,-1,2));
+    spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     spr.mat.color.setScalar(flash>0?3.2:1);
     return;
@@ -660,7 +663,7 @@ const G={
   hitStop:0, shake:0, msgT:0, bossCardT:0, time:0, stageT:0, clearT:0,
   firstFrameMs:0, jsMs:0, fps:60, debug:false, bossSpawned:false, goArrow:false, meter:0, hits:0, hitsT:0
 };
-const player={kind:'kai',x:70,y:52,z:0,vx:0,vy:0,vz:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
+const player={kind:'kai',x:70,y:52,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
   combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false};
 let enemies=[], drops=[], projectiles=[], sparks=[], particles=[], barrels=[];
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
@@ -702,7 +705,8 @@ const STORY=[
  [['warden','WARDEN','Aku cuma menyimpan barang sitaan. Jangan pukul orang lembur.'],['kai','KAI','Aku juga lembur. Bedanya, aku dibayar pakai tip.'],['warden','WARDEN','Kalau begitu tip ini: awas, Kai!']],
  [['kai','KAI','Mereka kabur naik kereta terakhir. Tentu saja.'],['cutter','CUTTER','Tiket atau alasan, kurir?'],['kai','KAI','Alasanku: bekal ini hampir jadi sarapan.']],
  [['landlord','THE LANDLORD','Kau mengejar satu tas sampai ke dojo. Memalukan.'],['kai','KAI','Ada telur setengah matang di dalamnya. Ini soal kehormatan.'],['landlord','THE LANDLORD','Mari selesaikan sebelum telurnya matang.']]];
-let dlgLines=[],dlgIdx=0;
+let dlgLines=[],dlgIdx=0,dlgChars=0,dlgTimer=null;
+function dialogueActive(){ return dlgIdx<dlgLines.length; }
 function showDialogue(idx){
   dlgLines=STORY[idx]||[]; dlgIdx=0;
   if(!dlgLines.length)return;
@@ -712,13 +716,32 @@ function renderDialogue(){
   const [kind,name,text]=dlgLines[dlgIdx];
   const d=$('dialogue'); if(!d)return;
   d.style.display='flex';
+  // restart the slide-in animation for each speaker change
+  d.style.animation='none'; void d.offsetWidth; d.style.animation='';
   $('dlg-portrait').style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
-  $('dlg-name').textContent=name; $('dlg-text').textContent=text;
+  $('dlg-name').textContent=name;
+  // typewriter reveal; first Enter/tap completes the line, second advances
+  dlgChars=0; $('dlg-text').textContent='';
+  if(dlgTimer)clearInterval(dlgTimer);
+  dlgTimer=setInterval(()=>{
+    dlgChars++;
+    $('dlg-text').textContent=text.slice(0,dlgChars);
+    if(dlgChars>=text.length){ clearInterval(dlgTimer); dlgTimer=null; }
+  },18);
 }
 function advanceDialogue(){
-  if(dlgIdx>=dlgLines.length)return;
+  if(!dialogueActive())return;
+  const text=dlgLines[dlgIdx][2];
+  if(dlgChars<text.length){
+    dlgChars=text.length; $('dlg-text').textContent=text;
+    if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
+    return;
+  }
   dlgIdx++;
-  if(dlgIdx>=dlgLines.length){ $('dialogue').style.display='none'; }
+  if(!dialogueActive()){
+    if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
+    $('dialogue').style.display='none';
+  }
   else renderDialogue();
 }
 addEventListener('keydown',e=>{ if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space'))advanceDialogue(); });
@@ -731,7 +754,7 @@ function startStage(idx){
   barrels=[{x:240,y:42,hp:22,dead:false,kind:'barrel'},{x:620,y:36,hp:22,dead:false,kind:'trashcan'},
     {x:1010,y:44,hp:22,dead:false,kind:'crate'},{x:1360,y:38,hp:22,dead:false,kind:'box'},
     {x:430,y:34,hp:16,dead:false,kind:'cone'},{x:820,y:34,hp:16,dead:false,kind:'cone'}];
-  Object.assign(player,{x:70,y:52,z:0,vx:0,vy:0,vz:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
+  Object.assign(player,{x:70,y:52,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
   setStageBg(st.bg);
   $('boss-bar-wrap').style.display='none';
   $('wave-label').textContent=st.name;
@@ -882,14 +905,26 @@ function updatePlayer(dt){
   if(!busy&&!p.dead){
     if(keys.ArrowLeft){mx=-1;p.face=-1;} if(keys.ArrowRight){mx=1;p.face=1;}
     if(keys.ArrowUp)my=1; if(keys.ArrowDown)my=-1;
-    const sp=p.z>0?118:104;
-    p.x+=mx*sp*dt; p.y+=my*52*dt;
-    if(mx||my){ p.state=p.z>0?'jump':'walk'; p.walkT+=dt*9; } else if(p.z<=0&&!busy) p.state='idle';
+    const sp=p.z>0?118:104, diag=(mx&&my)?.82:1;
+    // eased velocity: Kai accelerates and settles instead of snapping
+    // between full speed and a dead stop, and the stride rate follows
+    // the actual speed so feet do not skate while starting/stopping
+    const ease=1-Math.exp(-((mx||my)?14:18)*dt);
+    p.mvx=lerp(p.mvx,mx*sp*diag,ease);
+    p.mvy=lerp(p.mvy,my*52*diag,ease);
+    p.x+=p.mvx*dt; p.y+=p.mvy*dt;
+    const speedRatio=clamp(Math.hypot(p.mvx/104,p.mvy/52),0,1.15);
+    if(mx||my||speedRatio>.12){ p.state=p.z>0?'jump':'walk'; p.walkT+=dt*9*Math.max(speedRatio,.25); }
+    else if(p.z<=0&&!busy) p.state='idle';
     if(pressed.KeyE){ const d=drops.find(d=>Math.abs(d.x-p.x)<24&&Math.abs(d.y-p.y)<16&&d.z<8);
       if(d) playerAttack('punch'); }
     if(pressed.KeyZ) playerAttack('punch');
     if(pressed.KeyX) playerAttack('kick');
     if(pressed.KeyC&&p.z<=0){ p.vz=200; p.state='jump'; SFX.jump(); }
+  } else {
+    // momentum bleeds off through attacks instead of freezing mid-stride
+    const decay=Math.exp(-16*dt); p.mvx*=decay; p.mvy*=decay;
+    if(p.state!=='dash'){ p.x+=p.mvx*dt; p.y+=p.mvy*dt; }
   }
   if(p.state==='hurt'){ p.x+=p.vx*dt; p.vx*=Math.pow(.001,dt); }
   if(p.z>0||p.vz>0){ p.z+=p.vz*dt; p.vz-=720*dt; if(p.z<=0){p.z=0;p.vz=0;if(!busy)p.state='idle';} }
@@ -921,7 +956,9 @@ function enemyStrike(e){
 }
 function updateEnemy(e,dt){
   const d=TYPES[e.type];
-  e.flash-=dt; e.atkCd-=dt; e.t-=dt; e.walkT+=dt*(e.type==='cobra'?12:8);
+  e.flash-=dt; e.atkCd-=dt; e.t-=dt;
+  // walkT advances only while actually moving (below), so the stride
+  // phase never jumps when an enemy resumes from idle/windup/hurt
   if(e.z>0||e.vz>0){ e.z+=e.vz*dt; e.vz-=720*dt; if(e.z<=0){e.z=0;e.vz=0;} }
   if(e.thrown&&e.state==='down'){
     for(const o of enemies){ if(o!==e&&!o.dead&&Math.abs(o.x-e.x)<24&&Math.abs(o.y-e.y)<14){
@@ -947,7 +984,7 @@ function updateEnemy(e,dt){
     case 'strike': if(e.t<=0){e.state='recover';e.t=e.type==='cobra'?.32:.55;e.token=false;} return;
     case 'recover': {
       // cobra retreats after jabs
-      if(e.type==='cobra'){ e.x-=e.face*70*dt; }
+      if(e.type==='cobra'){ e.x-=e.face*70*dt; e.walkT+=dt*12; }
       if(e.t<=0)e.state='chase'; return; }
   }
   if(e.stunned>0){ e.stunned-=dt; e.state='hurt'; e.t=Math.max(e.t,.1); return; }
@@ -975,12 +1012,20 @@ function updateEnemy(e,dt){
   // warden phase2 shoulder rush / landlord approach
   const speed=d.speed*(d.boss&&e.phase>=2?1.45:1)*(e.type==='cobra'&&adx<130?1.7:1);
   const mvx=clamp(tx-e.x,-1,1), mvy=clamp(ty-e.y,-1,1);
-  if(Math.abs(tx-e.x)>4)e.x+=mvx*speed*dt;
-  if(Math.abs(ty-e.y)>3)e.y+=mvy*speed*.55*dt;
-  e.state=(Math.abs(tx-e.x)>4||Math.abs(ty-e.y)>3)?'walk':'idle';
+  // ease in as they reach their spot instead of popping to a dead stop,
+  // with the stride rate following the eased speed
+  const dist=Math.hypot(tx-e.x,(ty-e.y)*1.8);
+  const ease=clamp(dist/70,.35,1);
+  const moving=Math.abs(tx-e.x)>4||Math.abs(ty-e.y)>3;
+  if(Math.abs(tx-e.x)>4)e.x+=mvx*speed*ease*dt;
+  if(Math.abs(ty-e.y)>3)e.y+=mvy*speed*.55*ease*dt;
+  if(moving)e.walkT+=dt*(e.type==='cobra'?12:8)*ease;
+  e.state=moving?'walk':'idle';
   e.x=clamp(e.x,20,STAGES[G.stage].length-20); e.y=clamp(e.y,28,78);
 }
 function updateWorld(dt){
+  // story dialogue freezes the fight: nobody gets beaten up mid-sentence
+  if(dialogueActive())return;
   G.time+=dt;
   if(G.bossCardT>0){ G.bossCardT-=dt; if(G.bossCardT<=0)$('boss-card').style.display='none'; return; }
   if(G.hitStop>0){ G.hitStop-=dt; return; }
@@ -1013,7 +1058,7 @@ function updateWorld(dt){
     else G.goArrow=true;
   } else G.goArrow=false;
   // camera
-  const target=clamp(player.x-130,0,STAGES[G.stage].length-W);
+  const target=clamp(player.x-130+player.face*18,0,STAGES[G.stage].length-W); // slight lookahead toward facing
   G.camX=lerp(G.camX,target,1-Math.pow(.001,dt));
   G.shake=Math.max(0,G.shake-dt*2.4);
 }
@@ -1076,7 +1121,7 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,(player.weapon in WEAPON_ROW&&playerPose().startsWith('idle'))?'swing':playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,playerPose().startsWith('idle')?.26:player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*22,e.y,e.z+30+Math.sin(e.walkT*3)*4,e.face,true,.5,-.9*e.face);
+      drawPropSprite(e.weapon,e.x+e.face*22,e.y,e.z+30+Math.abs(Math.sin(e.walkT*4.5))*1.6,e.face,true,.5,-.9*e.face);
     else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
       drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+27,e.face,true);
     
@@ -1084,7 +1129,7 @@ function render(){
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,(player.weapon in WEAPON_ROW&&playerPose().startsWith('idle'))?'swing':playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,playerPose().startsWith('idle')?.26:player.t);
   
   if(player.weapon&&playerPose().startsWith('walk'))
-    drawPropSprite(player.weapon,player.x+player.face*22,player.y,player.z+30+Math.sin(player.walkT*3)*4,player.face,true,.5,-.9*player.face);
+    drawPropSprite(player.weapon,player.x+player.face*22,player.y,player.z+30+Math.abs(Math.sin(player.walkT*4.5))*1.6,player.face,true,.5,-.9*player.face);
   else if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing')
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*20),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?18:playerPose()==='swing'?34:27),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
@@ -1156,7 +1201,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,startGame,startStage,spawnWave,playerAttack,
+window.__game={G,player,startGame,startStage,spawnWave,playerAttack,advanceDialogue,dialogueActive,
   get enemies(){return enemies}, get drops(){return drops},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // playtest params: ?play=1&stage=0&boss=1&debug=1
