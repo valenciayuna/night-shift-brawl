@@ -1047,7 +1047,7 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,(player.weapon in WEAPON_ROW&&playerPose().startsWith('idle'))?'swing':playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,playerPose().startsWith('idle')?.26:player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*15,e.y,e.z+24+Math.sin(e.walkT*3)*2,e.face,true,.62,-.55*e.face);
+      drawPropSprite(e.weapon,e.x+e.face*22,e.y,e.z+30+Math.sin(e.walkT*3)*4,e.face,true,.5,-.9*e.face);
     else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
       drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+27,e.face,true);
     
@@ -1055,7 +1055,7 @@ function render(){
   if(!playerDrawn) drawActor('kai',player.x,player.y,player.z,player.face,(player.weapon in WEAPON_ROW&&playerPose().startsWith('idle'))?'swing':playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,playerPose().startsWith('idle')?.26:player.t);
   
   if(player.weapon&&playerPose().startsWith('walk'))
-    drawPropSprite(player.weapon,player.x+player.face*15,player.y,player.z+24+Math.sin(player.walkT*3)*2,player.face,true,.62,-.55*player.face);
+    drawPropSprite(player.weapon,player.x+player.face*22,player.y,player.z+30+Math.sin(player.walkT*3)*4,player.face,true,.5,-.9*player.face);
   else if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing')
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*20),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?18:playerPose()==='swing'?34:27),player.face,true);
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
