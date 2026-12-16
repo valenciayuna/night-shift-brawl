@@ -728,14 +728,18 @@ const SFX={
 // ---------- input ----------
 const keys={}, pressed={};
 if(typeof navigator!=='undefined' && navigator.maxTouchPoints>0 && document.body) document.body.classList.add('touch');
+const touchPointers=new Map(); // pointerId -> key code, so multi-touch release is exact
 (document.querySelectorAll?document.querySelectorAll('#touch-ui .tbtn'):[]).forEach(btn=>{
   const code=btn.dataset.key;
-  const down=e=>{ e.preventDefault(); if(!keys[code]) pressed[code]=true; keys[code]=true; };
-  const up=e=>{ e.preventDefault(); keys[code]=false; };
+  const down=e=>{ e.preventDefault(); touchPointers.set(e.pointerId,code);
+    if(!keys[code]) pressed[code]=true; keys[code]=true; };
+  const up=e=>{ e.preventDefault(); touchPointers.delete(e.pointerId);
+    if(![...touchPointers.values()].includes(code))keys[code]=false; };
   btn.addEventListener('pointerdown',down);
   btn.addEventListener('pointerup',up);
   btn.addEventListener('pointercancel',up);
-  btn.addEventListener('pointerleave',up);
+  btn.addEventListener('pointerenter',e=>{ if(e.buttons)down(e); }); // slide thumb between dpad dirs
+  btn.addEventListener('pointerleave',e=>{ if(e.buttons)up(e); });
   btn.addEventListener('contextmenu',e=>e.preventDefault());
 });
 const _ov=document.getElementById('overlay');
@@ -751,17 +755,27 @@ addEventListener('keydown',e=>{
   keys[e.code]=true;
 });
 addEventListener('keyup',e=>keys[e.code]=false);
+function onWindowBlur(){
+  for(const k in keys)keys[k]=false;
+  for(const k in pressed)delete pressed[k];
+  touchPointers.clear();
+  if(typeof stopDub==='function')stopDub();
+  if(G.mode==='play'&&!dialogueActive())setPaused(true);
+}
+addEventListener('blur',onWindowBlur);
+if(typeof document!=='undefined'&&document.addEventListener)
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden)onWindowBlur(); });
 
 // ---------- game data ----------
 const TYPES={
   spike:{name:'SPIKE',hp:42,speed:34,dmg:6,score:100,scale:1,range:30,windup:.55,cd:1.5,weapon:'bat'},
-  cobra:{name:'COBRA',hp:34,speed:62,dmg:6,score:150,scale:.96,range:28,windup:.28,cd:1.1,weapon:'pipe'},
-  gorate:{name:'GORATE',hp:95,speed:24,dmg:14,score:300,scale:1.18,range:34,windup:.7,cd:1.9,weapon:'crate',heavy:true},
+  cobra:{name:'COBRA',hp:34,speed:62,dmg:6,score:150,scale:.96,range:28,windup:.28,cd:1.1,weapon:'wrench'},
+  gorate:{name:'GORATE',hp:95,speed:24,dmg:14,score:300,scale:1.18,range:34,windup:.7,cd:1.9,weapon:'chain',heavy:true},
   vex:{name:'VEX',hp:48,speed:72,dmg:8,score:200,scale:.97,range:30,windup:.24,cd:1.0,weapon:'bat'},
-  bruno:{name:'BRUNO',hp:120,speed:27,dmg:15,score:350,scale:1.22,range:36,windup:.62,cd:1.8,weapon:'pipe',heavy:true},
-  warden:{name:'WARDEN',hp:260,speed:36,dmg:16,score:1500,scale:1.35,range:40,windup:.5,cd:1.3,weapon:'pipe',boss:true,heavy:true},
-  cutter:{name:'CUTTER',hp:230,speed:74,dmg:12,score:2000,scale:1.12,range:34,windup:.3,cd:.95,weapon:'pipe',boss:true},
-  landlord:{name:'THE LANDLORD',hp:380,speed:22,dmg:20,score:3000,scale:1.55,range:46,windup:.8,cd:1.7,weapon:'crate',boss:true,heavy:true}
+  bruno:{name:'BRUNO',hp:120,speed:27,dmg:15,score:350,scale:1.22,range:36,windup:.62,cd:1.8,weapon:'wrench',heavy:true},
+  warden:{name:'WARDEN',hp:260,speed:36,dmg:16,score:1500,scale:1.35,range:40,windup:.5,cd:1.3,weapon:'crowbar',boss:true,heavy:true},
+  cutter:{name:'CUTTER',hp:230,speed:74,dmg:12,score:2000,scale:1.12,range:34,windup:.3,cd:.95,weapon:'katana',boss:true},
+  landlord:{name:'THE LANDLORD',hp:380,speed:22,dmg:20,score:3000,scale:1.55,range:46,windup:.8,cd:1.7,weapon:'bat',boss:true,heavy:true}
 };
 const STAGES=[
   {name:'STAGE 1 — ATAP', bg:0, length:1500, boss:'warden',
@@ -959,9 +973,10 @@ function advanceDialogue(){
   dlgIdx++;
   if(!dialogueActive())endDialogue(); else renderDialogue();
 }
-function skipDialogue(){
+function skipDialogue(suppressCallback=false){
   if(!dialogueActive())return;
   dlgIdx=dlgLines.length;
+  if(suppressCallback)dlgOnEnd=null; // menu/restart must not trigger clear->next-stage
   endDialogue();
 }
 function toggleDub(){
@@ -972,7 +987,7 @@ function toggleDub(){
   return dubOn;
 }
 addEventListener('keydown',e=>{
-  if(e.code==='KeyN'){ toggleDub(); return; }
+  if(e.code==='KeyN'){ if(!e.repeat)toggleDub(); return; }
   if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space')){ if(e.preventDefault)e.preventDefault(); if(!e.repeat)advanceDialogue(); }
 });
 { const _dlg=typeof document!=='undefined'&&document.getElementById('dialogue');
@@ -992,9 +1007,9 @@ function startStage(idx){
     {x:430,y:34,hp:16,dead:false,kind:'cone'},{x:820,y:34,hp:16,dead:false,kind:'cone'}];
   Object.assign(player,{x:70,y:44,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:player.maxHp,face:1,state:'idle',t:0,weapon:null,iframes:0,dead:false,grabbed:null});
   setStageBg(st.bg);
+  G.bossCardT=0; $('boss-card').style.display='none';
   $('boss-bar-wrap').style.display='none';
   $('wave-label').textContent=st.name;
-  showMsg(st.name,1.8);
   spawnWave();
   showDialogue(idx);
 }
@@ -1019,7 +1034,7 @@ function setPaused(v){
   G.paused=!!v&&G.mode==='play';
   const o=$('pause-overlay'); if(o&&o.style)o.style.display=G.paused?'flex':'none';
 }
-function togglePause(){ if(G.mode==='play')setPaused(!G.paused); }
+function togglePause(){ if(G.mode==='play'&&!dialogueActive())setPaused(!G.paused); }
 { const _pb=typeof document!=='undefined'&&document.getElementById('pause-btn');
   if(_pb&&_pb.addEventListener)_pb.addEventListener('click',e=>{ e.stopPropagation(); togglePause(); });
   const _rb=typeof document!=='undefined'&&document.getElementById('resume-btn');
@@ -1028,14 +1043,18 @@ function togglePause(){ if(G.mode==='play')setPaused(!G.paused); }
   if(_rs&&_rs.addEventListener)_rs.addEventListener('click',e=>{ e.stopPropagation(); setPaused(false); startGame(); });
   const _mn=typeof document!=='undefined'&&document.getElementById('menu-btn');
   if(_mn&&_mn.addEventListener)_mn.addEventListener('click',e=>{ e.stopPropagation(); toMenu(); }); }
+let runToken=0;
 function toMenu(){
-  setPaused(false); skipDialogue(); G.mode='title'; enemies=[]; drops=[];
+  runToken++; setPaused(false); skipDialogue(true); G.mode='title'; enemies=[]; drops=[];
+  G.bossCardT=0; $('boss-card').style.display='none'; $('boss-bar-wrap').style.display='none';
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML='NIGHT SHIFT<br/>BRAWL';
   $('subtitle').textContent='SHIFT MALAM. ATAP KOTA. SATU ORANG MELAWAN SEMUA.';
+  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK · N — DUB';
   $('start-hint').textContent='TEKAN ENTER ATAU TAP TOMBOL MULAI';
 }
 function startGame(){
+  runToken++;
   G.score=0; G.lives=3; G.meter=0; G.hits=0; G.mode='play'; setPaused(false);
   selectHero(player.kind);
   $('overlay').style.display='none';
@@ -1047,7 +1066,7 @@ function gameOver(win){
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML=win?'SHIFT<br/>SELESAI!':'GAME<br/>OVER';
   $('subtitle').textContent=(win?'KOTA AMAN MALAM INI. ':HEROES[player.kind].name+' TUMBANG DI '+(STAGES[G.stage]?.name||'')+'. ')+'SKOR '+G.score;
-  $('controls').innerHTML='PANAH/WASD — GERAK &nbsp;·&nbsp; Z/J — PUKUL &nbsp;·&nbsp; E/U — AMBIL SENJATA<br/>X/K — TENDANG &nbsp;·&nbsp; C/L — LOMPAT &nbsp;·&nbsp; SHIFT/I — DASH &nbsp;·&nbsp; V/O — BLOCK';
+  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK · N — DUB';
   $('start-hint').textContent='TEKAN ENTER UNTUK MAIN LAGI';
   if(win) SFX.clear();
 }
@@ -1083,13 +1102,17 @@ function hurtPlayer(dmg,fromX){
   if(player.iframes>0||player.dead||G.mode!=='play') return;
   if(player.state==='block'){ player.hp-=Math.max(1,Math.round(dmg*.15));
     player.x+=(player.x<fromX?-1:1)*7; addSpark(player.x,player.y,30); addParticles(player.x,player.y,6);
-    beep(520,.07,'square',.08,-220); return; }
+    beep(520,.07,'square',.08,-220);
+    if(player.hp>0)return; // chip damage can kill: fall through to death below
+  } else {
   player.hp-=dmg; player.flash=.1; player.iframes=1.1; player.state='hurt'; player.t=.32;
   player.vx=(player.x<fromX?-1:1)*95;
   G.hitStop=Math.max(G.hitStop,.07); G.shake=Math.min(1,G.shake+.5); SFX.hurt();
+  }
   if(player.hp<=0){
     G.lives--;
-    if(G.lives<0){ player.dead=true; player.state='down'; setTimeout(()=>gameOver(false),900); }
+    if(G.lives<0){ player.dead=true; player.state='down'; const tok=runToken;
+      setTimeout(()=>{ if(tok===runToken&&G.mode==='play')gameOver(false); },900); }
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
@@ -1278,7 +1301,7 @@ function updateEnemy(e,dt){
   if(d.boss){
     const frac=e.hp/e.maxHp;
     if(e.type==='warden'){
-      if(e.phase===1&&frac<.66){ e.phase=2; if(e.hasWeapon){dropWeapon('pipe',e.x,e.y);e.hasWeapon=false;} showMsg('WARDEN MENGAMUK!',1.2); }
+      if(e.phase===1&&frac<.66){ e.phase=2; if(e.hasWeapon){dropWeapon(e.weapon||'crowbar',e.x,e.y);e.hasWeapon=false;} showMsg('WARDEN MENGAMUK!',1.2); }
       if(e.phase===2&&frac<.33){ e.phase=3; if(!e.minionsCalled){e.minionsCalled=true;
         spawnEnemy('spike',e.x-120,36); spawnEnemy('spike',e.x+120,48); showMsg('WARDEN MEMANGGIL ANAK BUAH!',1.2);} }
     } else if(frac<.5&&e.phase===1){ e.phase=2; showMsg(d.name+' MARAH!',1.1); }
@@ -1410,10 +1433,10 @@ function separateBodies(){
 }
 function updateWorld(dt){
   // story dialogue freezes the fight: nobody gets beaten up mid-sentence
-  if(dialogueActive())return;
+  if(dialogueActive()){ inputConsumed=true; return; } // presses during story never queue into combat
   G.time+=dt;
-  if(G.bossCardT>0){ G.bossCardT-=dt; if(G.bossCardT<=0)$('boss-card').style.display='none'; return; }
-  if(G.hitStop>0){ G.hitStop-=dt; return; }
+  if(G.bossCardT>0){ G.bossCardT-=dt; if(G.bossCardT<=0)$('boss-card').style.display='none'; inputConsumed=true; return; }
+  if(G.hitStop>0){ G.hitStop-=dt; return; } // brief: presses survive hit-stop (E pickup)
   const anyAlive=enemies.some(e=>!e.dead);
   const bossIntro=G.bossCardT>0||enemies.some(e=>!e.dead&&e.state==='bossintro');
   if(anyAlive&&!bossIntro&&!dialogueActive())G.timer-=dt; // timer pauses GO phase + boss intro (dialogue returns above)
@@ -1429,7 +1452,7 @@ function updateWorld(dt){
   for(const pr of projectiles){
     pr.x+=pr.vx*dt; pr.t-=dt;
     for(const e of enemies){ if(!e.dead&&e.state!=='down'&&Math.abs(e.x-pr.x)<22&&Math.abs(e.y-pr.y)<15){
-      const pw=WEAPONS[pr.type]||WEAPONS.crate; hurtEnemy(e,pw.dmg,pw.knock,{forceDown:true,launch:true,heavyHit:true,stunned:pw.stunned||0}); pr.t=0; } }
+      const pw=WEAPONS[pr.type]||WEAPONS.crate; hurtEnemy(e,pw.dmg,pw.knock,{forceDown:true,launch:true,heavyHit:true,stunned:pw.stunned||0}); pr.t=0; break; } }
   }
   projectiles=projectiles.filter(p=>p.t>0);
   for(const s of sparks)s.t-=dt; sparks=sparks.filter(s=>s.t>0);
@@ -1575,7 +1598,7 @@ function render(){
     if(!playerDrawn&&player.y-16<=e.y){ drawHero(); playerDrawn=true; } // hero wins same/slightly-front lane
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     // NO weapon overlay while running: armed-run sheet carries it.
-    if(e.hasWeapon&&e.state!=='down'&&!poseFor(e).startsWith('walk')&&!armedPools[e.kind]){
+    if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind]&&(!poseFor(e).startsWith('walk')||!armedRunPools[e.kind])){
       const [fdx,fdz]=fistAnchor(e.kind,0,e.y);
       drawPropSprite(e.weapon,e.x+e.face*fdx,e.y,e.z+fdz-2,e.face,true,1,(e.state==='windup'?-1.9:e.state==='strike'?.45:heldRot(e.weapon,e.face)),true);
     }
@@ -1611,7 +1634,7 @@ function updateHud(){
   cb.style.cssText='position:absolute;left:50%;right:auto;top:15%;transform:translateX(-50%);color:#d8a43c;font-weight:900;font-size:1.5em;text-shadow:2px 2px 0 #12121c;z-index:7';
   const nearDrop=nearestDrop();
   const pp=$('pickup-prompt');
-  if(nearDrop&&G.mode==='play'&&!player.dead&&!dialogueActive()){ pp.style.display='block';
+  if(nearDrop&&G.mode==='play'&&!player.dead&&player.z<=0&&!dialogueActive()){ pp.style.display='block';
     pp.textContent='E / AMBIL — '+(WEAPONS[nearDrop.type]?.name||(nearDrop.type==='medkit'?'MEDKIT':'MAKANAN'));
     const px=clamp((nearDrop.x-G.camX)/W*100,12,88), py=clamp((1-(nearDrop.y+34)/180)*100,18,82);
     pp.style.left=px+'%'; pp.style.top=py+'%'; }
@@ -1654,7 +1677,7 @@ function loop(now){
     if(pressed.Digit2)selectHero('vex');
   }
   if(pressed.Enter&&(G.mode==='title'||G.mode==='over'||G.mode==='win')){ delete pressed.Enter; startGame(); }
-  if(pressed.KeyM){ muted=!muted; showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
+  if(pressed.KeyM){ muted=!muted; if(muted)stopDub(); showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
   if(pressed.Backquote) G.debug=!G.debug;
   if((pressed.Escape||pressed.KeyP)&&G.mode==='play') togglePause();
   inputConsumed=false;
@@ -1672,8 +1695,8 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,THEMES,BOSS_THEME,togglePause,setPaused,showMsg,
-  get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
+window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,THEMES,BOSS_THEME,togglePause,setPaused,showMsg,
+  get muted(){return muted}, get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // playtest params: ?play=1&stage=0&boss=1&debug=1

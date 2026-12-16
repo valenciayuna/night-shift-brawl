@@ -480,3 +480,36 @@ console.log('ALL SIM TESTS PASSED');
   }
   console.log('ok - v65 dialogue visible + dub guard asserts');
 }
+
+// v66: full-audit fixes
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(main.includes('if(muted)stopDub()'),'v66 mute stops playing dub');
+  assert(main.includes("addEventListener('blur',onWindowBlur)"),'v66 blur clears keys + stops dub');
+  assert(main.includes('tok===runToken'),'v66 stale game-over timeout cannot kill new run');
+  assert(main.includes('skipDialogue(true)'),'v66 menu suppresses clear-scene callback');
+  // M during dialogue toggles exactly once, combat input does not queue
+  game.selectHero('kai'); game.startGame(); frames(3);
+  assert(game.dialogueActive(),'v66 dialogue open');
+  const m0=game.muted; frames(30,['KeyM']);
+  assert(game.muted===!m0,'v66 M during dialogue toggles once, no flicker');
+  frames(5,['KeyM']); // restore
+  frames(10,['KeyZ']);
+  game.skipDialogue(); frames(3);
+  assert(!String(game.player.state).startsWith('punch'),'v66 Z pressed during dialogue does not queue a punch st='+game.player.state);
+  // block chip damage can kill -> respawn
+  const lives0=game.G.lives;
+  game.player.state='block'; game.player.hp=2; game.player.iframes=0; game.player.dead=false;
+  game.hurtPlayer(20,game.player.x+10);
+  assert(game.G.lives===lives0-1&&game.player.hp===game.player.maxHp,
+    'v66 block chip death respawns lives='+game.G.lives+' hp='+game.player.hp);
+  // menu during clear dialogue must not start next stage behind title
+  let cbFired=false;
+  game.showScene('clear',()=>{cbFired=true;});
+  assert(game.dialogueActive(),'v66 clear dialogue open');
+  game.toMenu(); frames(3);
+  assert(game.G.mode==='title'&&!game.dialogueActive()&&!cbFired,
+    'v66 menu during clear dialogue: title, no callback, no dialogue');
+  assert(sandbox.document.getElementById('boss-card').style.display==='none','v66 boss banner hidden at menu');
+  console.log('ok - v66 full-audit asserts');
+}
