@@ -43,7 +43,7 @@ The Landlord.
 Three.js + Vite, kamera ortografis 2D, sprite sheet pixel art hasil
 generate (run cycle, armed-run, swing per senjata, potret dialog), HUD
 overlay HTML, fixed timestep 60 Hz, hit-stop, hit-flash, screen shake,
-i-frames, crowd AI dengan separasi badan dan slot serang, musik synth.
+i-frames, crowd AI dengan separasi badan dan slot serang, musik instrumental per stage.
 
 ```bash
 npm install
@@ -61,4 +61,4 @@ Playtest: https://valenciayuna.github.io/night-shift-brawl/
 
 - Animated cinematic dialogue (letterbox, living portraits: bob/blink/talking mouth/expressions) at every stage intro, mid-stage, boss intro, stage clear, and ending — separate Kai and Vex storylines.
 - English voice dub for all 94 dialogue lines, distinct voice per character, Indonesian subtitles with English line below. Toggle with **N** or the DUB EN button; **M** mutes all sound.
-- Per-stage synth music themes (rooftop/alley/warehouse/station/dojo) plus an intense boss theme, ducked under dialogue.
+- Generated instrumental OGG music loops per stage (rooftop/alley/warehouse/station/dojo) plus an intense boss loop, ducked under dialogue. Regenerate with `python3 scripts/generate-music.py`.

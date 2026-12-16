@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SCENES } from './story.js';
 const DUB_FILES=import.meta.glob('./assets/dub/*.mp3',{eager:true,query:'?url',import:'default'});
+const MUSIC_FILES=import.meta.glob('./assets/music/*.ogg',{eager:true,query:'?url',import:'default'});
 import bgRooftop from './assets/bg-rooftop.jpg';
 import bgAlley from './assets/bg-alley.jpg';
 import bgWarehouse from './assets/bg-warehouse.jpg';
@@ -659,19 +660,62 @@ function setStageBg(kind){
   bgLayers[1].mesh.material.map=bgLayers[1].tex; bgLayers[1].mesh.material.needsUpdate=true; old.dispose();
 }
 
-// ---------- audio (tiny synth, no assets) ----------
+// ---------- audio: file music + noise-only SFX ----------
+// Music is six generated instrumental OGG loops (one per stage + boss).
+// There is deliberately no pitched synth music/beep/lead/arp in the game code:
+// periodic synth patterns kept being heard as a voice saying "thank you".
 let audioCtx=null, muted=false;
-function bassTone(freq,vol=.09){
-  if(muted) return;
-  try{
-    audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
-    const o=audioCtx.createOscillator(), g=audioCtx.createGain(), t=audioCtx.currentTime;
-    o.type='sine'; o.frequency.value=freq;
-    g.gain.setValueAtTime(vol,t);
-    g.gain.exponentialRampToValueAtTime(.0001,t+.13);
-    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+.14);
-  }catch(e){}
+const MUSIC_TRACKS=['rooftop','alley','warehouse','station','dojo'];
+const MUSIC_BOSS='boss';
+const musicBuffers={}, musicLoading={};
+let musicSource=null, musicGain=null, musicKey='', musicWantedKey='';
+function desiredMusicKey(){
+  return enemies.some(e=>!e.dead&&TYPES[e.type]?.boss) ? MUSIC_BOSS : (MUSIC_TRACKS[G.stage]||MUSIC_TRACKS[0]);
 }
+function ensureMusicGain(){
+  if(!audioCtx)return null;
+  if(!musicGain){ musicGain=audioCtx.createGain(); musicGain.gain.value=0; musicGain.connect(audioCtx.destination); }
+  return musicGain;
+}
+function loadMusicBuffer(key){
+  if(musicBuffers[key])return Promise.resolve(musicBuffers[key]);
+  if(musicLoading[key])return musicLoading[key];
+  const url=MUSIC_FILES['./assets/music/'+key+'.ogg'];
+  if(!url||!audioCtx||typeof fetch==='undefined')return Promise.resolve(null);
+  musicLoading[key]=fetch(url).then(r=>r.arrayBuffer())
+    .then(data=>audioCtx.decodeAudioData(data))
+    .then(buf=>{ musicBuffers[key]=buf; delete musicLoading[key]; updateMusic(); return buf; })
+    .catch(()=>{ delete musicLoading[key]; return null; });
+  return musicLoading[key];
+}
+function stopMusicSource(){
+  if(!musicSource)return;
+  try{ musicSource.onended=null; musicSource.stop(); musicSource.disconnect(); }catch(e){}
+  musicSource=null; musicKey='';
+}
+function updateMusic(){
+  if(!audioCtx||typeof audioUnlocked==='undefined'||!audioUnlocked)return;
+  const gain=ensureMusicGain(); if(!gain)return;
+  const key=desiredMusicKey(); musicWantedKey=key;
+  const audible=G.mode==='play'&&!G.paused&&!muted;
+  const target=!audible?0:(typeof dialogueActive==='function'&&dialogueActive() ? .07 : .5);
+  try{ gain.gain.setTargetAtTime(target,audioCtx.currentTime,.12); }catch(e){ gain.gain.value=target; }
+  if(!audible&&musicKey&&musicKey!==key)stopMusicSource();
+  if(!audible)return;
+  // Preload the boss and next-stage loops so transitions do not fall silent.
+  if(key!==MUSIC_BOSS)loadMusicBuffer(MUSIC_BOSS);
+  if(G.stage+1<MUSIC_TRACKS.length)loadMusicBuffer(MUSIC_TRACKS[G.stage+1]);
+  if(musicKey===key&&musicSource)return;
+  if(!musicBuffers[key]){ loadMusicBuffer(key); return; }
+  stopMusicSource();
+  try{
+    const src=audioCtx.createBufferSource();
+    src.buffer=musicBuffers[key]; src.loop=true; // exact-length instrumental file loop
+    src.connect(gain); src.start();
+    musicSource=src; musicKey=key;
+  }catch(e){ musicSource=null; musicKey=''; }
+}
+setInterval(updateMusic,250);
 // one-shot noise percussion ONLY for SFX: no pitched two-note legato anywhere,
 // two-note contours (pickup/boss/clear) kept being heard as a voice saying words.
 function perc(dur=.05,vol=.05,hi=true){
@@ -679,17 +723,6 @@ function perc(dur=.05,vol=.05,hi=true){
   try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
   noiseHit(dur,vol,hi);
 }
-// per-stage synth themes: low triangle bass + noise drums ONLY. No melody/pluck/arp:
-// any pitched line in the vocal register kept being heard (ASR) as a voice saying words.
-const THEMES=[
- {step:178,bass:[55,0,55,65.4,55,0,82.4,73.4,55,0,55,65.4,98,0,82.4,73.4]},   // rooftop: night groove
- {step:158,bass:[49,49,0,49,58.3,0,49,0,43.7,43.7,0,43.7,65.4,0,58.3,0]},    // alley: tense minor
- {step:196,bass:[41.2,0,0,41.2,0,61.7,0,0,36.7,0,0,36.7,0,55,0,0]},          // warehouse: heavy sparse
- {step:146,bass:[73.4,0,73.4,0,87.3,0,73.4,0,65.4,0,65.4,0,98,0,87.3,0]},     // station: driving
- {step:208,bass:[43.7,0,0,0,43.7,0,65.4,0,38.9,0,0,0,58.3,0,49,0]},          // dojo: sparse taiko feel
-];
-const BOSS_THEME={step:132,bass:[36.7,36.7,43.7,36.7,36.7,51.9,49,43.7,36.7,36.7,43.7,36.7,65.4,61.7,51.9,49]};
-let musicStep=0, musicTimer=null, musicThemeKey='';
 function noiseHit(dur=.04,vol=.02,hi=true){
   if(muted||!audioCtx)return;
   try{ const n=audioCtx.sampleRate*dur, buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),
@@ -699,24 +732,6 @@ function noiseHit(dur=.04,vol=.02,hi=true){
     const g=audioCtx.createGain(); g.gain.value=vol*(typeof dialogueActive==='function'&&dialogueActive()?.15:1);
     src.connect(f).connect(g).connect(audioCtx.destination); src.start(); }catch(e){}
 }
-function musicTick(){
-  if(G.mode!=='play'||G.paused||muted||!audioCtx)return;
-  const boss=enemies.some(e=>!e.dead&&TYPES[e.type]?.boss);
-  const th=boss?BOSS_THEME:THEMES[G.stage]||THEMES[0];
-  const key=(boss?'boss':G.stage)+''; 
-  if(key!==musicThemeKey){ musicThemeKey=key; musicStep=0; restartMusicTimer(th.step); }
-  const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.12:1;
-  if(th.bass[i])bassTone(th.bass[i],.09*duck);
-  if(i%4===0)noiseHit(.09,.05*duck,false);          // kick thump
-  if(i%4===2)noiseHit(.05,.035*duck,false);         // snare-ish
-  if(i%2===1)noiseHit(.03,.012*duck,true);          // hat
-  musicStep++;
-}
-function restartMusicTimer(step){
-  if(musicTimer)clearInterval(musicTimer);
-  musicTimer=setInterval(musicTick,step);
-}
-restartMusicTimer(178);
 const SFX={
   punch:()=>perc(.05,.07,false), heavy:()=>perc(.14,.11,false),
   hurt:()=>perc(.07,.06,true), pickup:()=>perc(.06,.06,true),
@@ -876,7 +891,7 @@ let dlgLines=[],dlgIdx=0,dlgChars=0,dlgTimer=null,dlgOnEnd=null,dlgSpeakerKind=n
 let dubOn=true, dubAudio=null, audioUnlocked=false, dubToken=0, dlgShownAt=0;
 function unlockAudio(){ audioUnlocked=true;
   try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==='suspended')audioCtx.resume(); }catch(e){} }
+    if(audioCtx.state==='suspended')audioCtx.resume(); updateMusic(); }catch(e){} }
 addEventListener('pointerdown',unlockAudio);
 addEventListener('keydown',unlockAudio);
 function dialogueActive(){ return dlgIdx<dlgLines.length; }
@@ -1670,7 +1685,7 @@ function loop(now){
     if(pressed.Digit2)selectHero('vex');
   }
   if(pressed.Enter&&(G.mode==='title'||G.mode==='over'||G.mode==='win')){ delete pressed.Enter; startGame(); }
-  if(pressed.KeyM){ muted=!muted; if(muted)stopDub(); showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
+  if(pressed.KeyM){ muted=!muted; if(muted)stopDub(); updateMusic(); showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
   if(pressed.Backquote) G.debug=!G.debug;
   if((pressed.Escape||pressed.KeyP)&&G.mode==='play') togglePause();
   inputConsumed=false;
@@ -1688,7 +1703,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,THEMES,BOSS_THEME,togglePause,setPaused,showMsg,
+window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,MUSIC_TRACKS,MUSIC_BOSS,desiredMusicKey,updateMusic,togglePause,setPaused,showMsg,
   get muted(){return muted}, get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};

@@ -43,9 +43,9 @@ const sandbox = {
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
-code = code.replace(/^import .*$/gm,'').replace(/^const DUB_FILES=.*$/m,'');
+code = code.replace(/^import .*$/gm,'').replace(/^const DUB_FILES=.*$/m,'').replace(/^const MUSIC_FILES=.*$/m,'');
 const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
-code = storyCode + '\nconst DUB_FILES={};\n' + code;
+code = storyCode + '\nconst DUB_FILES={}; const MUSIC_FILES={};\n' + code;
 code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
@@ -416,7 +416,7 @@ console.log('ALL SIM TESTS PASSED');
     }
     assert(game.sceneLines('ending').length>=2, hero+' ending dialogue');
   }
-  assert(game.THEMES.length===5 && game.BOSS_THEME.step<game.THEMES[4].step,'5 stage themes + faster boss theme');
+  assert(game.MUSIC_TRACKS.length===5 && game.MUSIC_BOSS==='boss','5 stage music files + boss music file');
   game.selectHero('kai'); game.startGame(); frames(3);
   assert(game.dialogueActive(),'v63 intro dialogue opens');
   assert(sandbox.document.getElementById('dlg-en').textContent.length>5,'EN subtitle shown');
@@ -438,8 +438,8 @@ console.log('ALL SIM TESTS PASSED');
     'v64 HUD plates/timer above letterbox');
   assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); if(!e.repeat)advanceDialogue'),
     'v64 dub/skip blur + Enter preventDefault');
-  assert(main.includes('?.12:1')&&main.includes('a.volume=1'),
-    'v64 music duck .12 + dub volume 1');
+  assert(main.includes('? .07 : .5')&&main.includes('a.volume=1'),
+    'v72 file-music dialogue duck + dub volume 1');
   game.selectHero('kai'); game.startGame(); frames(3);
   for(const sc of ['intro','mid','boss','clear']){
     if(game.dialogueActive())game.skipDialogue();
@@ -463,8 +463,8 @@ console.log('ALL SIM TESTS PASSED');
     'v65 start tap cannot fall through into dialogue advance');
   assert(!main.includes('speechSynthesis.speak')&&!main.includes('speakFallback'),
     'v68 no TTS fallback can voice anything during gameplay');
-  assert(!main.includes('th.lead')&&!main.includes('th.arp')&&!main.includes('arp:['),
-    'v70 no lead, no arpeggio: music is low bass + drums only');
+  assert(!main.includes('createOscillator')&&!main.includes('bassTone')&&!main.includes('musicTick'),
+    'v72 no synth music/beep/lead/arp in game code');
   assert(main.includes('!dialogueVisible())return'),
     'v65 playDub/speakFallback require visible dialogue');
   for(const hero of ['kai','vex']){
@@ -518,9 +518,8 @@ console.log('ALL SIM TESTS PASSED');
 // v67: no vocal-like lead, wave banner after dialogue
 {
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert(game.THEMES.every(t=>!t.arp&&!t.lead&&Math.max(...t.bass)<110)
-    &&!game.BOSS_THEME.arp&&!game.BOSS_THEME.lead&&Math.max(...game.BOSS_THEME.bass)<110,
-    'v70 all themes bass-only under vocal register, no arp/lead');
+  assert(game.MUSIC_TRACKS.join(',')==='rooftop,alley,warehouse,station,dojo',
+    'v72 one instrumental music file per stage');
   assert(main.includes('a.volume=0; a.pause()'),'v67 dub hard-stop volume 0');
   game.selectHero('kai'); game.startGame(); frames(5);
   assert(game.dialogueActive(),'v67 intro dialogue open');
@@ -538,9 +537,31 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(!main.includes('beep('),'v71 no pitched beep SFX anywhere');
   assert(!/SFX=\{[^}]*setTimeout/s.test(main),'v71 no two-note timed SFX (pickup/boss/clear)');
-  assert((main.match(/new Audio\(/g)||[]).length===1,'v71 exactly one Audio element (dub)');
-  assert(main.includes('a.loop=false'),'v71 dub never loops');
-  assert(main.includes("o.type='sine'")&&main.includes('t+.13'),'v71 bass is short sine staccato');
+  assert((main.match(/new Audio\(/g)||[]).length===1,'v72 exactly one Audio element (dub)');
+  assert(main.includes('a.loop=false'),'v72 dub never loops');
+  assert(main.includes('src.loop=true')&&main.includes("MUSIC_FILES['./assets/music/'+key+'.ogg']"),
+    'v72 music is a looping instrumental OGG file');
   assert(!main.includes('speechSynthesis.speak'),'v71 no TTS voice in gameplay');
   console.log('ok - v71 thank-you hunt asserts');
+}
+
+
+// v72: generated instrumental music files replace the periodic synth loop
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(main.includes("import.meta.glob('./assets/music/*.ogg'"),'v72 music files bundled by Vite glob');
+  assert(!main.includes('createOscillator')&&!main.includes('THEMES')&&!main.includes('BOSS_THEME'),
+    'v72 periodic synth bass+drum loop removed');
+  assert(main.includes('dialogueActive() ? .07 : .5'),'v72 dialogue ducking on file music');
+  assert(main.includes('if(muted)stopDub(); updateMusic();'),'v72 M mute updates file music');
+  for(const name of [...game.MUSIC_TRACKS,game.MUSIC_BOSS]){
+    const file=new URL('../src/assets/music/'+name+'.ogg',import.meta.url);
+    assert(fs.existsSync(file)&&fs.statSync(file).size>150000,'v72 music file exists '+name);
+  }
+  game.selectHero('kai'); game.startGame(); frames(2);
+  assert(game.desiredMusicKey()==='rooftop','v72 stage 1 selects rooftop track');
+  game.skipDialogue(); game.spawnBoss(); frames(2);
+  assert(game.desiredMusicKey()==='boss','v72 boss alive selects boss track');
+  game.skipDialogue();
+  console.log('ok - v72 instrumental file music asserts');
 }
