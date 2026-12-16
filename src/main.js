@@ -389,7 +389,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.tex.offset.set(frame/8+1/8*.08,.03);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
-    spr.mesh.scale.set(face*h*1.15*(1.18-y/300),h*(1.18-y/300),1);
+    spr.mesh.scale.set(face*h*1.05*(1.18-y/300),h*.92*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9, clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     spr.mat.color.setScalar(flash>0?3.2:1);
@@ -1041,7 +1041,7 @@ function render(){
   for(const e of actors){
     if(!playerDrawn&&player.y<=e.y){ drawActor('kai',player.x,player.y,player.z,player.face,(player.weapon in WEAPON_ROW&&(playerPose().startsWith('idle')||playerPose().startsWith('walk')))?'swing':playerPose(),1,player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,(playerPose().startsWith('idle')||playerPose().startsWith('walk'))?.26:player.t); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
-    if(e.hasWeapon&&e.state!=='down'&&(!armedPools[e.kind]||poseFor(e).startsWith('walk')))
+    if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
       drawPropSprite(e.weapon,e.x+e.face*16,e.y,e.z+27,e.face,true);
     
   }
