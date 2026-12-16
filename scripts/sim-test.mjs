@@ -265,7 +265,7 @@ assert(game.drops[0]&&game.drops[0].z===0,'drop stays z=0 on floor lane after 0.
 // v52: armed-run sheets real counts, drops front floor lane
 assert(game.ARMED_RUN_FRAMES.spike===11&&game.ARMED_RUN_FRAMES.vex===10&&game.ARMED_RUN_FRAMES.kai===8,'armed-run frame counts spike11 vex10 kai8');
 game.drops.length=0; game.dropWeapon('bat',game.player.x+30,28);
-assert(game.drops[0].y>=40,'back-lane drop lands on front floor surface y='+game.drops[0].y);
+assert(game.drops[0].y>=32&&game.drops[0].y<=62,'drop lands on floor surface lane y='+game.drops[0].y);
 game.player.y=70; assert(game.nearestDrop()===null,'no pickup prompt when lane far');
 // v53: identity-matched base sheets, 1024x1024 4x4 for every character
 for(const c of ['kai','spike','cobra','gorate','bruno','vex','warden','cutter','landlord']){
@@ -273,4 +273,18 @@ for(const c of ['kai','spike','cobra','gorate','bruno','vex','warden','cutter','
   assert(buf.readUInt32BE(16)===1024&&buf.readUInt32BE(20)===1024&&buf.length>80000,
     'v53 base sheet '+c+' 1024x1024 ('+buf.length+'b)');
 }
+// v54: WASD+JKL controls, lane clamp, hard separation, drop floor, idle face
+game.skipDialogue&&game.skipDialogue();
+{ const x0=game.player.x; frames(20,['KeyD']); assert(game.player.x>x0+5,'WASD D moves right x '+x0+'->'+game.player.x); }
+{ game.player.state='idle'; game.player.t=0; game.player.atkCd=0; frames(2,['KeyJ']);
+  assert(['punch1','swing'].includes(game.player.state),'J punches state='+game.player.state); }
+game.player.y=200; frames(3); assert(game.player.y<=64,'hero lane clamped to floor y='+game.player.y);
+{ const [a,b]=game.enemies; a.dead=b.dead=false; a.state=b.state='idle'; a.x=b.x=game.player.x+120; a.y=b.y=200; a.z=b.z=0;
+  frames(6);
+  assert(a.y<=64&&b.y<=64,'enemy lane clamped floor y='+a.y+','+b.y);
+  assert(Math.abs(a.x-b.x)>=30||Math.abs(a.y-b.y)>=12,'no exact totem overlap dx='+Math.abs(a.x-b.x)+' dy='+Math.abs(a.y-b.y)); }
+game.drops.length=0; game.dropWeapon('bat',game.player.x+30,200);
+assert(game.drops[0].y<=62&&game.drops[0].z===0,'waist drop forced to floor lane y='+game.drops[0].y);
+{ const e=game.enemies[0]; e.dead=false; e.state='recover'; e.t=5; e.x=game.player.x-60; e.face=-1; frames(3);
+  assert(e.face===1,'idle/recover enemy faces hero'); }
 console.log('ALL SIM TESTS PASSED');

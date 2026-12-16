@@ -397,8 +397,10 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.tex.offset.set(frame*.25+.001,.004);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
-    spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
-    spr.mesh.position.set(x-G.camX,y+z+h/2-9,clamp(y/40,-1,2));
+    const bob=pose.startsWith('idle')?Math.sin(G.time*6+walkT)*1.4:0;
+    const ws=(pose==='windup'||pose==='swing')?1.3:1; // baked windup weapon reads as mini club: stretch to run/idle length
+    spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(1.18-y/300),1);
+    spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
@@ -756,30 +758,31 @@ const HEROES={
 const player={kind:'kai',x:70,y:52,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
   combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false};
 let enemies=[], drops=[], projectiles=[], sparks=[], particles=[], barrels=[];
+const LANE_MIN=26,LANE_MAX=64; // floor surface only: feet never on parapet/wall
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
 const shadowPool=[]; for(let i=0;i<20;i++){ const s=makeSprite(34,42); setFrame(s,'shadow'); shadowPool.push(s); }
 
 function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=Math.min(dur,1.25); }
-function addSpark(x,y,z=26){ sparks.push({x,y,z,t:.18}); }
+function addSpark(x,y,z=26){ sparks.push({x,y,z,t:.12}); }
 function addParticles(x,y,n=8,col=null){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(8,34),vx:rand(-80,80),vy:rand(-16,16),vz:rand(20,110),t:rand(.25,.55),col}); }
 function findSpawnSpot(x,y){
   // never spawn stacked on another enemy or inside a barrel/prop;
   // try lane shifts before X shifts so wave X-stagger survives
   const offs=[[0,0],[0,22],[0,-22],[58,0],[-58,0],[58,22],[-58,-22],[116,0],[-116,0],[116,22],[174,0]];
   for(const [ox,oy] of offs){
-    const cx=clamp(x+ox,30,STAGES[G.stage].length-30), cy=clamp(y+oy,30,74);
+    const cx=clamp(x+ox,30,STAGES[G.stage].length-30), cy=clamp(y+oy,26,62);
     const hitEnemy=enemies.some(o=>!o.dead&&Math.abs(o.x-cx)<48&&Math.abs(o.y-cy)<15);
     const hitProp=barrels.some(b=>!b.dead&&Math.abs(b.x-cx)<42&&Math.abs(b.y-cy)<15);
     if(!hitEnemy&&!hitProp)return [cx,cy];
   }
-  return [clamp(x,30,STAGES[G.stage].length-30),clamp(y,30,74)];
+  return [clamp(x,30,STAGES[G.stage].length-30),clamp(y,26,62)];
 }
 function spawnEnemy(type,x,y){
   const d=TYPES[type];
-  [x,y]=findSpawnSpot(x,y??rand(34,72));
+  [x,y]=findSpawnSpot(x,y??rand(34,62));
   const slotIdx=enemies.filter(o=>!o.dead).length;
   const e={kind:type,type,x,y,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:d.hp,maxHp:d.hp,face:-1,
-    slotSide:d.boss?1:(slotIdx%2===0?1:-1), slotLane:d.boss?0:[-16,14,-6,20,-20,8][slotIdx%6],
+    slotSide:d.boss?1:(slotIdx%2===0?1:-1), slotLane:d.boss?0:[-12,10,-5,14,-14,6][slotIdx%6],
     state:'enter',t:0,atkCd:rand(1,1.9),flash:0,iframes:0,stunned:0,downT:0,walkT:rand(0,9),
     weapon:{spike:'bat',cobra:'wrench',vex:'katana',gorate:'chain',bruno:'wrench',warden:'crowbar',cutter:'katana',landlord:'bat'}[type]||'bat',hasWeapon:true,phase:1,minionsCalled:false,token:false,dead:false,hitDone:false};
   enemies.push(e); return e;
@@ -792,7 +795,7 @@ function spawnWave(){
   const comp=st.waves[G.wave];
   comp.forEach((type,i)=>{
     // wide X stagger + distinct lanes; findSpawnSpot also clears props/enemies
-    spawnEnemy(type, clamp(player.x+185+i*58,30,st.length-30), [36,60,44,68][i%4]);
+    spawnEnemy(type, clamp(player.x+185+i*58,30,st.length-30), [34,58,42,62][i%4]);
   });
   G.timer=99; G.lastClear=G.time;
   showMsg('WAVE '+(G.wave+1),1.1);
@@ -933,7 +936,7 @@ function gameOver(win){
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML=win?'SHIFT<br/>SELESAI!':'GAME<br/>OVER';
   $('subtitle').textContent=(win?'KOTA AMAN MALAM INI. ':HEROES[player.kind].name+' TUMBANG DI '+(STAGES[G.stage]?.name||'')+'. ')+'SKOR '+G.score;
-  $('controls').innerHTML='PANAH — GERAK &nbsp;·&nbsp; Z — PUKUL &nbsp;·&nbsp; E — AMBIL SENJATA<br/>X — TENDANG &nbsp;·&nbsp; C — LOMPAT &nbsp;·&nbsp; SHIFT — DASH';
+  $('controls').innerHTML='PANAH/WASD — GERAK &nbsp;·&nbsp; Z/J — PUKUL &nbsp;·&nbsp; E/U — AMBIL SENJATA<br/>X/K — TENDANG &nbsp;·&nbsp; C/L — LOMPAT &nbsp;·&nbsp; SHIFT/I — DASH &nbsp;·&nbsp; V/O — BLOCK';
   $('start-hint').textContent='TEKAN ENTER UNTUK MAIN LAGI';
   if(win) SFX.clear();
 }
@@ -944,7 +947,7 @@ function hurtEnemy(e,dmg,knock,opts={}){
   if(!opts.launch&&(e.type==='cobra'||e.type==='gorate')&&e.state==='chase'&&Math.random()<.22){
     e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); beep(520,.07,'square',.08,-220); showMsg('DIBLOCK!',.4); return;
   }
-  e.hp-=dmg; e.flash=.09; e.token=false; addSpark(e.x,e.y,30); addParticles(e.x,e.y,opts.heavyHit?14:7);
+  e.hp-=dmg; e.flash=.09; e.token=false; addSpark(e.x-player.face*14,e.y,30); addParticles(e.x-player.face*10,e.y,opts.heavyHit?14:7);
   G.score+=10; G.lastGain=10; // small score every landed hit; KO adds the big type bonus below
   G.hits++; G.hitsT=2.2; G.meter=clamp(G.meter+(opts.heavyHit?7:4),0,100);
   const heavy=TYPES[e.type].heavy;
@@ -979,7 +982,7 @@ function hurtPlayer(dmg,fromX){
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,40,76),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
+function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,32,62),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
 function nearestDrop(){
   let best=null,bd=1e9;
   for(const d of drops){ if(d.z>=8)continue;
@@ -1070,12 +1073,12 @@ function updatePlayer(dt){
   p.atkCd-=dt; p.comboT-=dt; p.iframes-=dt; p.flash-=dt; p.t-=dt; p.dashCd-=dt;
   if(p.comboT<=0) p.combo=0;
   const busy=['punch1','punch2','punch3','kick','swing','grab','throw','hurt','dash','special'].includes(p.state)&&p.t>0;
-  if((pressed.ShiftLeft||pressed.ShiftRight)&&p.dashCd<=0&&p.state!=='hurt'&&!p.dead){
+  if((pressed.ShiftLeft||pressed.ShiftRight||pressed.KeyI)&&p.dashCd<=0&&p.state!=='hurt'&&!p.dead){
     p.state='dash'; p.t=.22; p.dashCd=.55; p.iframes=Math.max(p.iframes,.26);
     p.vx=p.face*320; beep(300,.12,'sawtooth',.05,700); addParticles(p.x,p.y,8);
   }
   if(p.state==='dash'){ p.x+=p.vx*dt; }
-  if(keys.KeyV&&(p.state==='idle'||p.state==='walk'||p.state==='block')&&p.z<=0){ p.state='block'; p.t=.12; }
+  if((keys.KeyV||keys.KeyO)&&(p.state==='idle'||p.state==='walk'||p.state==='block')&&p.z<=0){ p.state='block'; p.t=.12; }
   if(pressed.KeyB&&G.meter>=100&&p.state!=='hurt'&&!p.dead){
     G.meter=0; p.state='special'; p.t=.45; p.iframes=Math.max(p.iframes,.5);
     G.shake=1; G.hitStop=Math.max(G.hitStop,.06); showMsg('CYCLONE KICK!',.9);
@@ -1083,11 +1086,11 @@ function updatePlayer(dt){
     for(const e of enemies) if(!e.dead&&Math.abs(e.x-p.x)<64&&Math.abs(e.y-p.y)<26)
       hurtEnemy(e,Math.round(26*HEROES[p.kind].dmgMul),220,{forceDown:true,launch:true,heavyHit:true});
   }
-  if(pressed.KeyE&&p.z<=0&&!p.dead) pickupDrop(nearestDrop()); // even mid-attack/hurt: prompt never lies
+  if((pressed.KeyE||pressed.KeyU)&&p.z<=0&&!p.dead) pickupDrop(nearestDrop()); // even mid-attack/hurt: prompt never lies
   let mx=0,my=0;
   if(!busy&&!p.dead){
-    if(keys.ArrowLeft){mx=-1;p.face=-1;} if(keys.ArrowRight){mx=1;p.face=1;}
-    if(keys.ArrowUp)my=1; if(keys.ArrowDown)my=-1;
+    if(keys.ArrowLeft||keys.KeyA){mx=-1;p.face=-1;} if(keys.ArrowRight||keys.KeyD){mx=1;p.face=1;}
+    if(keys.ArrowUp||keys.KeyW)my=1; if(keys.ArrowDown||keys.KeyS)my=-1;
     const sp=(p.z>0?118:HEROES[p.kind].speed), diag=(mx&&my)?.82:1;
     // eased velocity: Kai accelerates and settles instead of snapping
     // between full speed and a dead stop, and the stride rate follows
@@ -1100,9 +1103,9 @@ function updatePlayer(dt){
     const speedRatio=clamp(Math.hypot(p.mvx/HEROES[p.kind].speed,p.mvy/52),0,1.15);
     if(mx||my||speedRatio>.12){ p.state=p.z>0?'jump':'walk'; p.walkT+=dt*9*Math.max(speedRatio,.25); }
     else if(p.z<=0&&!busy) p.state='idle';
-      if(pressed.KeyZ) playerAttack('punch');
-    if(pressed.KeyX) playerAttack('kick');
-    if(pressed.KeyC&&p.z<=0){ p.vz=200; p.state='jump'; SFX.jump(); }
+      if(pressed.KeyZ||pressed.KeyJ) playerAttack('punch');
+    if(pressed.KeyX||pressed.KeyK) playerAttack('kick');
+    if((pressed.KeyC||pressed.KeyL)&&p.z<=0){ p.vz=200; p.state='jump'; SFX.jump(); }
   } else {
     // momentum bleeds off through attacks instead of freezing mid-stride
     const decay=Math.exp(-11*dt); p.mvx*=decay; p.mvy*=decay;
@@ -1112,7 +1115,7 @@ function updatePlayer(dt){
   if(p.z>0||p.vz>0){ p.z+=p.vz*dt; p.vz-=720*dt; if(p.z<=0){p.z=0;p.vz=0;if(!busy)p.state='idle';} }
   const st=STAGES[G.stage];
   const maxX=enemies.some(e=>!e.dead)?Math.min(G.gateX,st.length-24):st.length-24;
-  p.x=clamp(p.x,22,maxX); p.y=clamp(p.y,28,78);
+  p.x=clamp(p.x,22,maxX); p.y=clamp(p.y,LANE_MIN,LANE_MAX);
   if(p.grabbed){ const g=p.grabbed; g.x=p.x+p.face*22; g.y=p.y; g.z=14; g.t-=dt;
     if(g.t<=0){ p.grabbed=null; g.state='hurt'; g.t=.3; } }
 }
@@ -1140,7 +1143,7 @@ function updateEnemy(e,dt){
     e.thrown=false;
   }
   switch(e.state){
-    case 'bossintro': if(e.t<=0)e.state='chase'; return;
+    case 'bossintro': e.face=player.x>=e.x?1:-1; if(e.t<=0)e.state='chase'; return;
     case 'grabbed': return;
     case 'down':
       e.x=clamp(e.x+e.vx*dt,20,STAGES[G.stage].length-56); e.vx*=Math.pow(.002,dt); e.downT-=dt;
@@ -1154,7 +1157,7 @@ function updateEnemy(e,dt){
       if(e.t<=0){ e.state='strike'; e.t=.16; enemyStrike(e); }
       return;
     case 'strike': if(e.t<=0){e.state='recover';e.t=e.type==='cobra'?.32:.55;e.token=false;} return;
-    case 'recover': {
+    case 'recover': { e.face=player.x>=e.x?1:-1;
       // cobra retreats after jabs
       if(e.type==='cobra'){ e.x-=e.face*70*dt; e.walkT+=dt*12; }
       if(e.t<=0)e.state='chase'; return; }
@@ -1166,7 +1169,7 @@ function updateEnemy(e,dt){
     if(e.type==='warden'){
       if(e.phase===1&&frac<.66){ e.phase=2; if(e.hasWeapon){dropWeapon('pipe',e.x,e.y);e.hasWeapon=false;} showMsg('WARDEN MENGAMUK!',1.2); }
       if(e.phase===2&&frac<.33){ e.phase=3; if(!e.minionsCalled){e.minionsCalled=true;
-        spawnEnemy('spike',e.x-120,40); spawnEnemy('spike',e.x+120,64); showMsg('WARDEN MEMANGGIL ANAK BUAH!',1.2);} }
+        spawnEnemy('spike',e.x-120,40); spawnEnemy('spike',e.x+120,60); showMsg('WARDEN MEMANGGIL ANAK BUAH!',1.2);} }
     } else if(frac<.5&&e.phase===1){ e.phase=2; showMsg(d.name+' MARAH!',1.1); }
   }
   const dx=player.x-e.x, dy=player.y-e.y, adx=Math.abs(dx);
@@ -1174,7 +1177,7 @@ function updateEnemy(e,dt){
   const attackers=enemies.filter(o=>o.token&&!o.dead).length;
   // approach INSIDE attack range (was range+10, so enemies stopped short and never attacked an idle player)
   const wantRange=(e.type==='cobra'||e.type==='vex')?d.range-2:d.range-4;
-  let tx=player.x+(e.slotSide||1)*wantRange, ty=clamp(player.y+(e.slotLane||0),30,74);
+  let tx=player.x+(e.slotSide||1)*wantRange, ty=clamp(player.y+(e.slotLane||0),30,62);
   if(adx<d.range+6&&Math.abs(dy)<22&&e.atkCd<=0&&(e.token||attackers<2)){
     e.token=true; e.state='windup'; e.t=d.windup*(d.boss&&e.phase>=2?.72:1);
     e.atkCd=d.cd*rand(.85,1.2); return;
@@ -1194,7 +1197,7 @@ function updateEnemy(e,dt){
   const moving=spd>7;
   if(moving)e.walkT+=dt*(e.type==='cobra'?12:8)*clamp(spd/Math.max(1,speed),.3,1.15);
   e.state=moving?'walk':'idle';
-  e.x=clamp(e.x,20,STAGES[G.stage].length-20); e.y=clamp(e.y,28,78);
+  e.x=clamp(e.x,20,STAGES[G.stage].length-20); e.y=clamp(e.y,LANE_MIN,LANE_MAX);
 }
 // Strong positional separation: enemies can never stack into one silhouette,
 // and nobody stands inside the hero. Ellipse metric matches lane depth.
@@ -1214,7 +1217,7 @@ function separateBodies(){
       const aw=aDown?.25:.5, bw=bDown?.25:.5;
       a.x-=dx*push*aw*2*.5; a.y-=dy/1.8*push*aw*2*.5;
       b.x+=dx*push*bw*2*.5; b.y+=dy/1.8*push*bw*2*.5;
-      a.y=clamp(a.y,28,78); b.y=clamp(b.y,28,78);
+      a.y=clamp(a.y,LANE_MIN,LANE_MAX); b.y=clamp(b.y,LANE_MIN,LANE_MAX);
       a.x=clamp(a.x,20,STAGES[G.stage].length-20); b.x=clamp(b.x,20,STAGES[G.stage].length-20);
       // hard minimum X gap when sharing a lane, so torsos/weapons never stack in one column
       if(Math.abs(a.y-b.y)<13&&Math.abs(b.x-a.x)<38){
@@ -1232,7 +1235,7 @@ function separateBodies(){
         if(d>=minD)continue;
         const ux=d<.01?1:dx/d, uy=d<.01?0:dy/d;
         e.x=clamp(b.x+ux*minD,20,STAGES[G.stage].length-20);
-        e.y=clamp(b.y+uy*minD/1.8,28,78);
+        e.y=clamp(b.y+uy*minD/1.8,LANE_MIN,LANE_MAX);
       }
     }
     if(!player.dead&&player.z<24){
@@ -1243,11 +1246,21 @@ function separateBodies(){
         if(d>=minD)continue;
         if(d<.01){ dx=e.face; dy=0; d=1; }
         const push=(minD-d)/d;
-        e.x+=dx*push*.72; e.y=clamp(e.y+dy/1.8*push*.72,28,78);
+        e.x+=dx*push*.72; e.y=clamp(e.y+dy/1.8*push*.72,LANE_MIN,LANE_MAX);
         player.x=clamp(player.x-dx*push*.28,22,STAGES[G.stage].length-24);
-        player.y=clamp(player.y-dy/1.8*push*.28,28,78);
+        player.y=clamp(player.y-dy/1.8*push*.28,LANE_MIN,LANE_MAX);
       }
     }
+  }
+  // hard resolve: exact totem overlap is impossible even at walls/dialogue spawn
+  for(let i=0;i<solid.length;i++)for(let j=i+1;j<solid.length;j++){
+    const a=solid[i],b=solid[j];
+    if(Math.abs(a.x-b.x)<34&&Math.abs(a.y-b.y)<12){
+      const dir=b.x>=a.x?1:-1;
+      b.x=clamp(a.x+dir*38,20,STAGES[G.stage].length-20);
+      if(Math.abs(a.x-b.x)<34)b.y=clamp(a.y+(a.y<45?16:-16),LANE_MIN,LANE_MAX);
+    }
+    a.y=clamp(a.y,LANE_MIN,LANE_MAX); b.y=clamp(b.y,LANE_MIN,LANE_MAX);
   }
 }
 function updateWorld(dt){
@@ -1335,7 +1348,7 @@ function markerMesh(cv,w,h,order){
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
   mesh.visible=false; mesh.renderOrder=order; scene.add(mesh); return mesh;
 }
-const heroMarker=markerMesh(markerCv,13,13,80);
+const heroMarker=markerMesh(markerCv,9,9,200);
 const heroRing=markerMesh(ringCv,52,13,9);
 // swing arc trail: coloured per weapon, wrench arc deliberately smaller
 const trailCv=document.createElement('canvas'); trailCv.width=128; trailCv.height=128;
@@ -1422,7 +1435,7 @@ function render(){
   if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,1,(playerPose()==='swing'?.55:player.weapon==='bottle'?-.15:-.75)*player.face,player.weapon!=='crate');
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
-  for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.55);
+  for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.3);
   for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32,1,1,pt.col);
   if(G.goArrow&&Math.floor(G.time*3)%2===0){
     // GO arrow at right edge
