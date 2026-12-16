@@ -46,7 +46,7 @@ let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'').replace(/^const DUB_FILES=.*$/m,'').replace(/^const MUSIC_FILES=.*$/m,'');
 const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
 code = storyCode + '\nconst DUB_FILES={}; const MUSIC_FILES={};\n' + code;
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -438,8 +438,8 @@ console.log('ALL SIM TESTS PASSED');
     'v64 HUD plates/timer above letterbox');
   assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); if(!e.repeat)advanceDialogue'),
     'v64 dub/skip blur + Enter preventDefault');
-  assert(main.includes('? .07 : .5')&&main.includes('a.volume=1'),
-    'v72 file-music dialogue duck + dub volume 1');
+  assert(main.includes('? .05 : .32')&&main.includes('a.volume=1'),
+    'v75 file-music ducked under SFX/dub + dub volume 1');
   game.selectHero('kai'); game.startGame(); frames(3);
   for(const sc of ['intro','mid','boss','clear']){
     if(game.dialogueActive())game.skipDialogue();
@@ -463,8 +463,8 @@ console.log('ALL SIM TESTS PASSED');
     'v65 start tap cannot fall through into dialogue advance');
   assert(!main.includes('speechSynthesis.speak')&&!main.includes('speakFallback'),
     'v68 no TTS fallback can voice anything during gameplay');
-  assert(!main.includes('createOscillator')&&!main.includes('bassTone')&&!main.includes('musicTick'),
-    'v72 no synth music/beep/lead/arp in game code');
+  assert(!main.includes('bassTone')&&!main.includes('musicTick')&&!main.includes('beep('),
+    'v75 no synth music/beep/lead/arp (oscillator only for impact thump)');
   assert(main.includes('!dialogueVisible())return'),
     'v65 playDub/speakFallback require visible dialogue');
   for(const hero of ['kai','vex']){
@@ -537,7 +537,7 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(!main.includes('beep('),'v71 no pitched beep SFX anywhere');
   assert(!/SFX=\{[^}]*setTimeout/s.test(main),'v71 no two-note timed SFX (pickup/boss/clear)');
-  assert((main.match(/new Audio\(/g)||[]).length===1,'v72 exactly one Audio element (dub)');
+  assert((main.match(/new Audio\(url\)/g)||[]).length===1&&main.includes("a.preload='auto'"),'v75 one playing dub Audio + silent preload cache');
   assert(main.includes('a.loop=false'),'v72 dub never loops');
   assert(main.includes('src.loop=true')&&main.includes("MUSIC_FILES['./assets/music/'+key+'.ogg']"),
     'v72 music is a looping instrumental OGG file');
@@ -550,9 +550,9 @@ console.log('ALL SIM TESTS PASSED');
 {
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(main.includes("import.meta.glob('./assets/music/*.ogg'"),'v72 music files bundled by Vite glob');
-  assert(!main.includes('createOscillator')&&!main.includes('THEMES')&&!main.includes('BOSS_THEME'),
-    'v72 periodic synth bass+drum loop removed');
-  assert(main.includes('dialogueActive() ? .07 : .5'),'v72 dialogue ducking on file music');
+  assert(!main.includes('THEMES')&&!main.includes('BOSS_THEME')&&!main.includes('musicTick'),
+    'v72 periodic synth bass+drum loop removed (impact thump only)');
+  assert(main.includes('dialogueActive() ? .05 : .32'),'v75 dialogue ducking on file music');
   assert(main.includes('if(muted)stopDub(); updateMusic();'),'v72 M mute updates file music');
   for(const name of [...game.MUSIC_TRACKS,game.MUSIC_BOSS]){
     const file=new URL('../src/assets/music/'+name+'.ogg',import.meta.url);
@@ -610,4 +610,44 @@ console.log('ALL SIM TESTS PASSED');
   assert(main.includes('immutable')&&main.includes('base.dispose()'),
     'v74 exact-size placeholders + GPU dispose on load (texStorage lock fix)');
   console.log('ok - v74 portrait black-world asserts');
+}
+
+// v75: user defects — silent punch, boxy pickup, broken block, portrait UI
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert(main.includes("noiseBurst(.09,.75,1100)")&&main.includes("thump(150,55,.11,.65)"),
+    'v75 punch SFX loud layered snap+thump (was 0.07-gain puff)');
+  assert(main.includes('sfxGain.gain.value=.9')&&main.includes("addEventListener('touchstart',unlockAudio"),
+    'v75 SFX master gain + touch audio unlock/resume');
+  assert(main.includes('Object.values(weaponTex).map(t=>()=>t.ensure())'),
+    'v75 hero weapon sheets preloaded at boot (no boxy placeholder pickup)');
+  assert(!/WEAPON_ROW=\{[^}]*crate/.test(main)&&main.includes("drawPropSprite('crate',player.x"),
+    'v75 crate held as overhead prop, not pipe/chain sheet figure');
+  assert(css.includes('@media (orientation:portrait)')&&css.includes('#dialogue{position:fixed'),
+    'v75 portrait title/pause/dialogue full-screen readable');
+  game.selectHero('kai'); game.startGame(); frames(3); game.skipDialogue(); frames(3);
+  // block actually holds while V is held (was overwritten by idle same frame)
+  frames(30,['KeyV']);
+  assert(game.player.state==='block','v75 holding V keeps block state, got '+game.player.state);
+  const hp0=game.player.hp; game.player.iframes=0; game.hurtPlayer(20,game.player.x+10);
+  assert(game.player.hp===hp0-3,'v75 block chips 20->3 dmg, hp '+hp0+'->'+game.player.hp);
+  frames(5);
+  // kick while armed: leg kick, weapon kept, no durability wear
+  game.player.weapon='bat'; game.player.weaponDur=7; game.player.atkCd=0; game.player.state='idle'; game.player.t=0;
+  const e0=game.enemies.find(e=>!e.dead); e0.x=game.player.x+24; e0.y=game.player.y; e0.state='chase';
+  game.player.face=1; game.playerAttack('kick');
+  assert(game.player.state==='kick'&&game.player.weapon==='bat'&&game.player.weaponDur===7,
+    'v75 armed kick keeps weapon + durability');
+  frames(30);
+  // pickup animation state + crate in hand
+  game.player.weapon=null; game.dropWeapon('crate',game.player.x+8,game.player.y);
+  const d=game.drops[game.drops.length-1]; game.pickupDrop(d);
+  assert(game.player.state==='pickup'&&game.player.weapon==='crate'&&game.player.pickupType==='crate',
+    'v75 pickup animation state with crate');
+  frames(40);
+  // HUD hidden on title
+  game.toMenu(); frames(3);
+  assert(game.G.mode==='title'&&game.player.weapon===null,'v75 menu resets run state');
+  console.log('ok - v75 punch-sfx/pickup/block/portrait asserts');
 }

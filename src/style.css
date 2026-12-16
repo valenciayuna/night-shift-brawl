@@ -224,3 +224,31 @@ body.dialogue-on #pause-btn{display:none!important}
   #dlg-text{font-size:.95em}
   #dlg-en{font-size:.78em}
 }
+
+/* v75 portrait phone: title/pause/dialogue use the whole screen and stay
+   readable; the 16:9 stage strip sits upper-third above touch controls
+   instead of floating mid-screen with dead black above and below */
+#combo{position:absolute;left:50%;right:auto;top:15%;transform:translateX(-50%);color:#d8a43c;font-weight:900;font-size:1.5em;text-shadow:2px 2px 0 #12121c;z-index:7;pointer-events:none}
+#dlg-mouth,#dlg-eyelid{display:none} /* generic overlay misplaced on most portraits */
+@media (orientation:portrait){
+  #wrap{align-items:flex-start;padding-top:7vh}
+  #overlay{position:fixed;inset:0;z-index:60;gap:14px;padding:24px 16px}
+  #title{font-size:52px}
+  #subtitle{font-size:14px}
+  #controls{font-size:13px;line-height:1.9;max-width:92vw}
+  .hero-face{width:64px;height:64px}
+  .hero-card{font-size:15px;padding:10px 18px}
+  #start-btn{font-size:22px;padding:16px 40px}
+  #start-hint{font-size:13px}
+  #pause-overlay{position:fixed;inset:0;z-index:60;gap:16px;padding:24px}
+  #pause-title{font-size:48px}
+  #pause-controls{font-size:13px;line-height:1.9}
+  #dialogue{position:fixed;left:12px;right:12px;bottom:28px;z-index:70;padding:14px;gap:12px;max-height:none}
+  #dlg-portrait-wrap{width:84px;height:84px;flex-basis:84px}
+  #dlg-name{font-size:15px}
+  #dlg-text{font-size:17px;line-height:1.45}
+  #dlg-en{font-size:13px}
+  #dlg-skip,#dlg-dub{font-size:13px;padding:8px 12px}
+  #dlg-next{font-size:12px}
+  #boss-card{top:12vh}
+}
