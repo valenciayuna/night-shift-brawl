@@ -429,3 +429,26 @@ console.log('ALL SIM TESTS PASSED');
   game.skipDialogue(); frames(3);
   console.log('ok - v63 story/dub/music asserts');
 }
+
+// v64: letterbox under HUD, timer frozen every scene, dub blur, deeper duck
+{
+  const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(css.includes('#dlg-bars{z-index:38}')&&css.includes('.plate,#timer-box,#meter-wrap{z-index:41}'),
+    'v64 HUD plates/timer above letterbox');
+  assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); advanceDialogue'),
+    'v64 dub/skip blur + Enter preventDefault');
+  assert(main.includes('?.12:1')&&main.includes('dubAudio.volume=1'),
+    'v64 music duck .12 + dub volume 1');
+  game.selectHero('kai'); game.startGame(); frames(3);
+  for(const sc of ['intro','mid','boss','clear']){
+    if(game.dialogueActive())game.skipDialogue();
+    frames(2);
+    game.G.timer=99;
+    assert(game.showScene(sc),'v64 scene opens '+sc);
+    const t0=game.G.timer; frames(180);
+    assert(game.G.timer===t0,'v64 timer frozen during '+sc+' dialogue t='+game.G.timer);
+    game.skipDialogue(); frames(2);
+  }
+  console.log('ok - v64 letterbox/timer/blur/duck asserts');
+}

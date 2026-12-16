@@ -695,7 +695,7 @@ function noiseHit(dur=.04,vol=.02,hi=true){
     d=buf.getChannelData(0); for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
     const src=audioCtx.createBufferSource(); src.buffer=buf;
     const f=audioCtx.createBiquadFilter(); f.type=hi?'highpass':'lowpass'; f.frequency.value=hi?6000:400;
-    const g=audioCtx.createGain(); g.gain.value=vol*(typeof dialogueActive==='function'&&dialogueActive()?.35:1);
+    const g=audioCtx.createGain(); g.gain.value=vol*(typeof dialogueActive==='function'&&dialogueActive()?.15:1);
     src.connect(f).connect(g).connect(audioCtx.destination); src.start(); }catch(e){}
 }
 function musicTick(){
@@ -704,7 +704,7 @@ function musicTick(){
   const th=boss?BOSS_THEME:THEMES[G.stage]||THEMES[0];
   const key=(boss?'boss':G.stage)+''; 
   if(key!==musicThemeKey){ musicThemeKey=key; musicStep=0; restartMusicTimer(th.step); }
-  const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.32:1;
+  const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.12:1;
   if(th.bass[i])beep(th.bass[i],.22,'triangle',.11*duck);
   if(th.lead[i])beep(th.lead[i],.15,'square',.028*duck);
   if(i%4===0)noiseHit(.09,.05*duck,false);          // kick thump
@@ -889,7 +889,7 @@ function playDub(line){
   const [, , ,en,,id]=line;
   const url=id&&DUB_FILES['./assets/dub/'+id+'.mp3'];
   if(url&&typeof Audio!=='undefined'){
-    try{ dubAudio=new Audio(url); dubAudio.volume=.95;
+    try{ dubAudio=new Audio(url); dubAudio.volume=1;
       const pr=dubAudio.play(); if(pr&&pr.catch)pr.catch(()=>speakFallback(en)); return;
     }catch(e){}
   }
@@ -898,7 +898,7 @@ function playDub(line){
 function speakFallback(en){
   if(!dubOn||muted||typeof speechSynthesis==='undefined')return;
   try{ const u=new SpeechSynthesisUtterance(en); u.lang='en-US';
-    u.pitch=dlgSpeakerKind==='vex'?1.25:dlgSpeakerKind==='landlord'?.6:.85; u.rate=1.02;
+    u.pitch=dlgSpeakerKind==='vex'?1.25:dlgSpeakerKind==='landlord'?.6:.85; u.rate=1.02; u.volume=1;
     speechSynthesis.speak(u); }catch(e){}
 }
 function endDialogue(){
@@ -956,14 +956,14 @@ function toggleDub(){
 }
 addEventListener('keydown',e=>{
   if(e.code==='KeyN'){ toggleDub(); return; }
-  if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space'))advanceDialogue();
+  if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space')){ if(e.preventDefault)e.preventDefault(); advanceDialogue(); }
 });
 { const _dlg=typeof document!=='undefined'&&document.getElementById('dialogue');
   if(_dlg&&_dlg.addEventListener)_dlg.addEventListener('click',advanceDialogue);
   const _skip=typeof document!=='undefined'&&document.getElementById('dlg-skip');
-  if(_skip&&_skip.addEventListener)_skip.addEventListener('click',e=>{ e.stopPropagation(); skipDialogue(); });
+  if(_skip&&_skip.addEventListener)_skip.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); skipDialogue(); });
   const _dub=typeof document!=='undefined'&&document.getElementById('dlg-dub');
-  if(_dub&&_dub.addEventListener)_dub.addEventListener('click',e=>{ e.stopPropagation(); toggleDub(); }); }
+  if(_dub&&_dub.addEventListener)_dub.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); toggleDub(); }); }
 function startStage(idx){
   const st=STAGES[idx];
   G.stage=idx; G.wave=-1; G.camX=0; G.gateX=320; G.timer=99; G.bossSpawned=false; G.goArrow=false;
@@ -1397,8 +1397,8 @@ function updateWorld(dt){
   if(G.hitStop>0){ G.hitStop-=dt; return; }
   const anyAlive=enemies.some(e=>!e.dead);
   const bossIntro=G.bossCardT>0||enemies.some(e=>!e.dead&&e.state==='bossintro');
-  if(anyAlive&&!bossIntro)G.timer-=dt; // timer pauses GO phase + boss intro (dialogue returns above)
-  if(G.timer<=0&&anyAlive&&!bossIntro){ G.timer=99;
+  if(anyAlive&&!bossIntro&&!dialogueActive())G.timer-=dt; // timer pauses GO phase + boss intro (dialogue returns above)
+  if(G.timer<=0&&anyAlive&&!bossIntro&&!dialogueActive()){ G.timer=99;
     const waveJustCleared=!enemies.some(e=>!e.dead)||G.time-(G.lastClear||-99)<3;
     if(!waveJustCleared){ player.iframes=0; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS! -12 HP',1.25); } }
   updatePlayer(dt);
