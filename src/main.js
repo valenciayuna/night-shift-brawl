@@ -307,6 +307,10 @@ for(const kind of Object.keys(SHEET_SRC)){
 }
 const RUN_SRC={kai:runKai,spike:runSpike,cobra:runCobra,vex:runVex,gorate:runGorate,
   bruno:runBruno,warden:runWarden,cutter:runCutter};
+// Actual figure counts in the generated sheets (repacked into uniform
+// 288x256 cells by scripts/repack-run-sheets.py). These are NOT all 8:
+// slicing spike's 11 figures as 8 frames cut bodies in half.
+const RUN_FRAMES={kai:8,spike:11,cobra:9,vex:10,gorate:9,bruno:9,warden:9,cutter:9};
 const runPools={};
 for(const [kind,src] of Object.entries(RUN_SRC)){
   const base=new THREE.TextureLoader().load(src);
@@ -314,7 +318,7 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
   base.minFilter=THREE.LinearMipmapLinearFilter;
   runPools[kind]=[];
   for(let i=0;i<10;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/8*.84,.94);
+    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/RUN_FRAMES[kind],1);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -385,11 +389,12 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const idx=charIdxByKind[kind]||0; if(idx>=runPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
     const spr=runPools[kind][idx];
-    const frame=Math.floor(walkT*1.5)%8;
-    spr.tex.offset.set(frame/8+1/8*.08,.03);
+    const nFrames=RUN_FRAMES[kind]||8;
+    const frame=Math.floor(walkT*1.5)%nFrames;
+    spr.tex.offset.set(frame/nFrames,0);
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=!(blink&&Math.floor(G.time*14)%4===0);
-    spr.mesh.scale.set(face*h*1.05*(1.18-y/300),h*.92*(1.18-y/300),1);
+    spr.mesh.scale.set(face*h*(288/256)*(1.18-y/300),h*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9, clamp(y/40,-1,2));
     spr.mesh.renderOrder=10+Math.round(80-y);
     spr.mat.color.setScalar(flash>0?3.2:1);
