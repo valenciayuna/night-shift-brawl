@@ -219,4 +219,37 @@ const tgt=game.enemies.find(e=>!e.dead)||game.enemies[0];
 if(tgt){ tgt.x=game.player.x+24; tgt.y=game.player.y; tgt.dead=false; tgt.state='idle'; tgt.hp=99; }
 game.player.atkCd=0; game.playerAttack('punch');
 assert(game.player.weaponDur===6,'landed swing spends 1 durability');
+
+// v50 audit fixes
+assert(game.PROP_H.bat===30&&game.PROP_H.chain===20,'normalized prop sizes bat30 chain20');
+game.selectHero('kai'); game.startGame(); frames(5); game.skipDialogue();
+assert(game.G.timer>97,'timer reset to 99 on wave spawn ('+game.G.timer.toFixed(1)+')');
+// no auto-pickup on punch; only E
+game.player.weapon=null; game.drops.length=0;
+game.drops.push({type:'bat',x:game.player.x,y:game.player.y,t:25,z:0,vz:0,vx:0});
+game.player.atkCd=0; game.playerAttack('punch'); frames(2);
+assert(game.player.weapon===null,'punch does NOT auto-pickup weapon');
+frames(12,['KeyE']);
+assert(game.player.weapon==='bat','E picks up weapon w='+game.player.weapon+' z='+game.player.z+' st='+game.player.state+' near='+(game.nearestDrop()?.type)+' dlg='+game.dialogueActive()+' paused='+game.G.paused+' mode='+game.G.mode+' hs='+game.G.hitStop+' t='+game.player.t+' time='+game.G.time);
+// swing duration readable 0.32s
+game.player.atkCd=0; game.playerAttack('punch');
+assert(game.player.state==='swing'&&game.player.t>.3,'hero swing lasts ~0.32s (t='+game.player.t.toFixed(2)+')');
+frames(25);
+// drop lifetime 25s + low toss
+game.drops.length=0; game.dropWeapon('pipe',game.player.x+40,game.player.y);
+assert(game.drops[0].t===25&&game.drops[0].z<=10,'drops live 25s, low toss z='+game.drops[0].z);
+// timer penalty grace right after wave clear
+game.G.timer=.01; game.G.lastClear=game.G.time; const hp0=game.player.hp;
+frames(5);
+assert(game.player.hp===hp0&&game.G.timer>90,'no timer penalty right after wave clear, timer reset');
+// weapon hit range loosened: bat hits at range+12, lane 24
+{ const e=game.enemies.find(e=>!e.dead)||game.enemies[0];
+  e.dead=false; e.state='idle'; e.hp=99; e.x=game.player.x+58; e.y=game.player.y+24; e.z=0;
+  game.player.face=1; game.player.weapon='bat'; game.player.weaponDur=7; game.player.atkCd=0;
+  game.playerAttack('punch');
+  assert(e.hp<99,'bat connects at extended range/lane (hp='+e.hp+')'); }
+// pause restart/menu hooks
+game.toMenu(); assert(game.G.mode==='title','MENU returns to title');
+game.startGame(); frames(5); game.skipDialogue();
+assert(game.G.mode==='play','RESTART path startGame works from pause/menu');
 console.log('ALL SIM TESTS PASSED');

@@ -378,7 +378,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   if(hero&&(kind==='kai'||kind==='vex')&&(pose==='swing'||pose==='idle0')&&weapon in WEAPON_ROW){
     const spr=kaiWeaponPool.find(w=>w.kind===kind&&w.sheet===WEAPON_SHEET[weapon]&&!w.mesh.visible)||kaiWeaponPool[0];
     kaiWeaponIdx++;
-    const pr=clamp((0.26-atkT)/0.26,0,1);
+    const pr=clamp((0.32-atkT)/0.32,0,1);
     const STYLE={bat:'arc',pipe:'arc',katana:'diag',chain:'whirl',wrench:'chop',crowbar:'chop',bottle:'smash',brick:'throw',soda:'throw',crate:'throw'}[weapon]||'arc';
     const frame=pose==='idle0'?0:
       STYLE==='diag'?[0,0,2,3][clamp(Math.floor(pr*4),0,3)]:      // katana: hold draw, fast diagonal cut
@@ -452,8 +452,8 @@ const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chai
   box:propBox,food:propFood,soda:propSoda,medkit:propMedkit,crowbar:propCrowbar,brick:propBrick};
 // longest-dimension length in world units (hero ~62 tall): a bat is ~2/3 body
 // everywhere — floor, idle hand and swing all read the same size
-const PROP_H={barrel:34,crate:28,bat:42,pipe:40,chain:30,katana:44,bottle:17,wrench:25,cone:26,
-  trashcan:32,box:28,food:16,soda:14,medkit:17,crowbar:36,brick:18};
+const PROP_H={barrel:34,crate:24,bat:30,pipe:30,chain:20,katana:34,bottle:15,wrench:22,cone:26,
+  trashcan:32,box:28,food:16,soda:13,medkit:17,crowbar:30,brick:16};
 const propTex={};
 for(const [name,src] of Object.entries(PROP_SRC)){
   const t=new THREE.TextureLoader().load(src);
@@ -493,8 +493,10 @@ function drawShadow(x,y,w=46){
   m.visible=true; m.scale.set(w/46,1,1);
   m.position.set(x-G.camX,y-2,-1);
 }
-const GRIP={bat:.42,pipe:-.3,katana:-.42,chain:0,bottle:.32,wrench:-.34,crowbar:-.4,brick:0,soda:0,crate:0};
-function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0,held=false){
+const GRIP={bat:-.42,pipe:-.3,katana:-.42,chain:0,bottle:0,wrench:-.34,crowbar:-.4,brick:0,soda:0,crate:0};
+const HELD_FLIP={bat:-1,wrench:-1}; // handle-right art flipped so barrel/head faces forward
+const GRIP_Y={bottle:-5,chain:-6,soda:-4}; // fist on bottle neck / chain dangles below fist
+function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0,held=false,opacity=1){
   const pool=propPools[name]; if(!pool)return;
   const idx=propIdx[name]||0; if(idx>=pool.length)return;
   propIdx[name]=idx+1;
@@ -502,13 +504,14 @@ function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0,held=false
   const len=(PROP_H[name]||20)*scale, ar=img&&img.width?img.width/img.height:1;
   const w=ar>=1?len:len*ar, h=ar>=1?len/ar:len;
   spr.mesh.visible=true;
-  spr.mesh.scale.set(flip*w,h,1);
+  const effFlip=held?flip*(HELD_FLIP[name]||1):flip;
+  spr.mesh.scale.set(effFlip*w,h,1);
   // held: grip point (not prop centre) sits in the fist, prop extends along rot
   const gx=held?(GRIP[name]||0)*w:0;
-  const ox=held?-flip*gx*Math.cos(rot):0, oy=held?gx*Math.sin(rot)*flip:0;
+  const ox=held?-flip*gx*Math.cos(rot):0, oy=(held?gx*Math.sin(rot)*flip+(GRIP_Y[name]||0):0);
   spr.mesh.position.set(x-G.camX+ox, y+z+(held?0:h/2-2)+oy, clamp(y/40,-1,2));
   spr.mesh.renderOrder=(front?40:6)+Math.round(80-y); if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
-  spr.mat.opacity=1;
+  spr.mat.opacity=opacity;
 }
 
 // ---------- stage backgrounds (programmatic canvas textures) ----------
@@ -710,9 +713,9 @@ let enemies=[], drops=[], projectiles=[], sparks=[], particles=[], barrels=[];
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
 const shadowPool=[]; for(let i=0;i<20;i++){ const s=makeSprite(34,42); setFrame(s,'shadow'); shadowPool.push(s); }
 
-function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=dur; }
+function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=Math.min(dur,1.25); }
 function addSpark(x,y,z=26){ sparks.push({x,y,z,t:.18}); }
-function addParticles(x,y,n=8){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(8,34),vx:rand(-80,80),vy:rand(-16,16),vz:rand(20,110),t:rand(.25,.55)}); }
+function addParticles(x,y,n=8,col=null){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(8,34),vx:rand(-80,80),vy:rand(-16,16),vz:rand(20,110),t:rand(.25,.55),col}); }
 function findSpawnSpot(x,y){
   // never spawn stacked on another enemy or inside a barrel/prop;
   // try lane shifts before X shifts so wave X-stagger survives
@@ -745,9 +748,11 @@ function spawnWave(){
     // wide X stagger + distinct lanes; findSpawnSpot also clears props/enemies
     spawnEnemy(type, clamp(player.x+185+i*58,30,st.length-30), [36,60,44,68][i%4]);
   });
+  G.timer=99; G.lastClear=G.time;
   showMsg('WAVE '+(G.wave+1),1.1);
 }
 function spawnBoss(){
+  G.timer=99; G.lastClear=G.time;
   const st=STAGES[G.stage];
   G.bossSpawned=true; G.gateX=st.length-60;
   const b=spawnEnemy(st.boss, Math.min(player.x+190,st.length-70), 52);
@@ -858,7 +863,18 @@ function togglePause(){ if(G.mode==='play')setPaused(!G.paused); }
 { const _pb=typeof document!=='undefined'&&document.getElementById('pause-btn');
   if(_pb&&_pb.addEventListener)_pb.addEventListener('click',e=>{ e.stopPropagation(); togglePause(); });
   const _rb=typeof document!=='undefined'&&document.getElementById('resume-btn');
-  if(_rb&&_rb.addEventListener)_rb.addEventListener('click',e=>{ e.stopPropagation(); setPaused(false); }); }
+  if(_rb&&_rb.addEventListener)_rb.addEventListener('click',e=>{ e.stopPropagation(); setPaused(false); });
+  const _rs=typeof document!=='undefined'&&document.getElementById('restart-btn');
+  if(_rs&&_rs.addEventListener)_rs.addEventListener('click',e=>{ e.stopPropagation(); setPaused(false); startGame(); });
+  const _mn=typeof document!=='undefined'&&document.getElementById('menu-btn');
+  if(_mn&&_mn.addEventListener)_mn.addEventListener('click',e=>{ e.stopPropagation(); toMenu(); }); }
+function toMenu(){
+  setPaused(false); skipDialogue(); G.mode='title'; enemies=[]; drops=[];
+  const o=$('overlay'); o.style.display='flex';
+  $('title').innerHTML='NIGHT SHIFT<br/>BRAWL';
+  $('subtitle').textContent='SHIFT MALAM. ATAP KOTA. SATU ORANG MELAWAN SEMUA.';
+  $('start-hint').textContent='TEKAN ENTER ATAU TAP TOMBOL MULAI';
+}
 function startGame(){
   G.score=0; G.lives=3; G.meter=0; G.hits=0; G.mode='play'; setPaused(false);
   selectHero(player.kind);
@@ -917,7 +933,7 @@ function hurtPlayer(dmg,fromX){
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:14,vz:120,z:26,vx:rand(-40,40)}); }
+function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:25,vz:55,z:10,vx:rand(-26,26)}); }
 function nearestDrop(){
   let best=null,bd=1e9;
   for(const d of drops){ if(d.z>=8)continue;
@@ -941,7 +957,7 @@ function playerAttack(kind){
   if(player.atkCd>0||player.state==='hurt'||player.dead) return;
   // pickup context
   if(kind==='punch'&&!player.weapon){
-    if(pickupDrop(nearestDrop()))return;
+    // NOTE: no auto-pickup on punch — only E / AMBIL picks weapons up
     // grab a stunned / rising enemy
     const g=enemies.find(e=>!e.dead&&(e.stunned>0||e.state==='down')&&Math.abs(e.x-player.x)<26&&Math.abs(e.y-player.y)<14);
     if(g&&!player.grabbed){ player.grabbed=g; g.state='grabbed'; g.t=.9; player.state='grab'; player.t=.2; return; }
@@ -956,7 +972,7 @@ function playerAttack(kind){
   if(player.weapon){
     const w=WEAPONS[player.weapon]; dmg=w.dmg; range=w.range; cd=w.cd; knock=w.knock;
     opts={stunned:w.stunned||0,launch:player.weapon==='bat',heavyHit:true};
-    player.state='swing'; player.t=.26;
+    player.state='swing'; player.t=.32;
     if(w.thrown){
       projectiles.push({type:player.weapon,x:player.x+player.face*18,y:player.y,z:30,vx:player.face*330,t:1.1,from:'player'});
       player.weapon=null; player.atkCd=cd; SFX.heavy(); return;
@@ -978,29 +994,32 @@ function playerAttack(kind){
   for(const b of barrels){
     if(b.dead)continue;
     const dx=(b.x-player.x)*player.face;
-    if(dx>-10&&dx<range+8&&Math.abs(b.y-player.y)<16){
+    if(dx>-12&&dx<range+14&&Math.abs(b.y-player.y)<19){
       b.hp-=dmg; hitAny=true; addParticles(b.x,b.y,8);
       if(b.hp<=0){ b.dead=true; G.score+=150; addParticles(b.x,b.y,22); SFX.heavy();
         const roll=Math.random();
-        if(roll<.4) drops.push({type:'food',x:b.x,y:b.y,t:12,z:0,vz:0,vx:0});
-        else if(roll<.55) drops.push({type:'medkit',x:b.x,y:b.y,t:12,z:0,vz:0,vx:0});
+        if(roll<.4) drops.push({type:'food',x:b.x,y:b.y,t:25,z:0,vz:0,vx:0});
+        else if(roll<.55) drops.push({type:'medkit',x:b.x,y:b.y,t:25,z:0,vz:0,vx:0});
         else dropWeapon(DROP_WEAPONS[Math.floor(Math.random()*DROP_WEAPONS.length)],b.x,b.y); }
     }
   }
   for(const e of enemies){
     if(e.dead||e.state==='down'||e.state==='grabbed') continue;
     const dx=(e.x-player.x)*player.face;
-    if(dx>-10&&dx<range+6&&Math.abs(e.y-player.y)<21&&Math.abs((e.z||0)-player.z)<46){
+    if(dx>-12&&dx<range+(player.weapon?16:10)&&Math.abs(e.y-player.y)<(player.weapon?26:23)&&Math.abs((e.z||0)-player.z)<46){
       hurtEnemy(e,dmg,knock,opts); hitAny=true;
       if(!player.weapon&&kind==='punch'&&player.combo<3) break; // single target early combo, crowd on finisher/weapon
     }
   }
-  if(hitAny&&swungWeapon&&player.weapon===swungWeapon){ player.weaponDur--; if(player.weaponDur<=0){ showMsg('SENJATA PATAH!',.8); player.weapon=null; } }
+  if(hitAny&&swungWeapon==='bottle')addParticles(player.x+player.face*26,player.y,16,0x3fae5a); // green glass shards
+  if(hitAny&&swungWeapon&&player.weapon===swungWeapon){ player.weaponDur--; if(player.weaponDur<=0){ showMsg('SENJATA PATAH!',.8); if(swungWeapon==='bottle')addParticles(player.x+player.face*20,player.y,22,0x7ae08a); player.weapon=null; } }
   if(!hitAny) beep(500,.04,'square',.018,-220);
 }
 
 // ---------- update ----------
+let inputConsumed=false;
 function updatePlayer(dt){
+  inputConsumed=true;
   const p=player;
   p.atkCd-=dt; p.comboT-=dt; p.iframes-=dt; p.flash-=dt; p.t-=dt; p.dashCd-=dt;
   if(p.comboT<=0) p.combo=0;
@@ -1192,7 +1211,9 @@ function updateWorld(dt){
   if(G.bossCardT>0){ G.bossCardT-=dt; if(G.bossCardT<=0)$('boss-card').style.display='none'; return; }
   if(G.hitStop>0){ G.hitStop-=dt; return; }
   G.timer-=dt;
-  if(G.timer<=0){ G.timer=99; player.iframes=0; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS! -12 HP',1.6); }
+  if(G.timer<=0){ G.timer=99;
+    const waveJustCleared=!enemies.some(e=>!e.dead)||G.time-(G.lastClear||-99)<3;
+    if(!waveJustCleared){ player.iframes=0; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS! -12 HP',1.25); } }
   updatePlayer(dt);
   for(const e of enemies) updateEnemy(e,dt);
   separateBodies();
@@ -1211,6 +1232,7 @@ function updateWorld(dt){
   if(G.hitsT>0){ G.hitsT-=dt; if(G.hitsT<=0)G.hits=0; }
   // wave / stage progression
   const alive=enemies.filter(e=>!e.dead);
+  if(alive.length===0)G.lastClear=G.time;
   if(G.mode==='play'&&alive.length===0&&!player.dead){
     if(G.bossSpawned){
       G.clearT+=dt;
@@ -1269,20 +1291,30 @@ function markerMesh(cv,w,h,order){
 }
 const heroMarker=markerMesh(markerCv,13,13,80);
 const heroRing=markerMesh(ringCv,52,13,9);
-function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1){
+// swing arc trail: coloured per weapon, wrench arc deliberately smaller
+const trailCv=document.createElement('canvas'); trailCv.width=128; trailCv.height=128;
+{ const c=trailCv.getContext('2d');
+  c.strokeStyle='rgba(255,255,255,.9)'; c.lineCap='round';
+  c.lineWidth=13; c.beginPath(); c.arc(64,64,48,-1.15,.75); c.stroke();
+  c.strokeStyle='rgba(255,255,255,.45)'; c.lineWidth=22;
+  c.beginPath(); c.arc(64,64,44,-.95,.55); c.stroke(); }
+const heroTrail=markerMesh(trailCv,64,64,60);
+const TRAIL_COL={bat:0xd8a43c,pipe:0xb8c4d4,katana:0xe8f4ff,chain:0x9fb4d8,wrench:0xffc46b,crowbar:0xff7a5a,bottle:0x7ae08a,brick:0xe08a6b,soda:0xff8ab0,crate:0xc98a4a};
+const TRAIL_SCALE={wrench:.62,bottle:.7,brick:.7,soda:.66,chain:1.12,katana:1.08};
+function drawProp(frame,x,y,z,scale=1,flip=1,opacity=1,col=null){
   const sx=x-G.camX; if(sx<-50||sx>W+50||sprIdx>=sprPool.length)return;
   const spr=sprPool[sprIdx++];
   setFrame(spr,frame); spr.mesh.visible=true;
   spr.mesh.scale.set(flip*scale,scale,1);
   spr.mesh.position.set(sx,y+z+9,clamp(y/40,-1,2)); spr.mesh.renderOrder=5;
-  spr.mat.color.setScalar(1); spr.mat.opacity=opacity;
+  if(col&&spr.mat.color.set)spr.mat.color.set(col);else spr.mat.color.setScalar(1); spr.mat.opacity=opacity;
 }
 let heroMarkerPos={x:0,y:0,ringX:0,ringY:0};
 function drawHero(){
   const kaiSheet=player.weapon in WEAPON_ROW&&playerPose().startsWith('idle');
   drawActor(player.kind,player.x,player.y,player.z,player.face,kaiSheet?'idle0':playerPose(),1,
     player.flash,player.iframes>0&&!player.dead,player.walkT,player.weapon,
-    playerPose().startsWith('idle')?.26:player.t,true);
+    playerPose().startsWith('idle')?.32:player.t,true);
   // marker drawn in the same call as the sprite, from the exact same
   // x/y/z, so it can never lag a lunge or a jump. Figure centre in the
   // sheet sits slightly toward facing; head top is ~CHAR_H-9 above feet.
@@ -1296,6 +1328,16 @@ function drawHero(){
     heroRing.position.set(cx,player.y-2,-1);
     heroMarkerPos={x:cx,y:headY-2+bobY,ringX:cx,ringY:player.y-2};
   } else { heroMarker.visible=false; heroRing.visible=false; }
+  if(G.mode==='play'&&player.weapon&&player.state==='swing'&&player.t>0){
+    const pr=clamp((0.32-player.t)/0.32,0,1);
+    const sc=(TRAIL_SCALE[player.weapon]||1)*(0.85+0.3*Math.sin(pr*Math.PI));
+    heroTrail.visible=true;
+    heroTrail.material.color.set(TRAIL_COL[player.weapon]||0xffffff);
+    heroTrail.material.opacity=Math.sin(pr*Math.PI)*.85;
+    heroTrail.scale.set(player.face*sc,sc,1);
+    if(heroTrail.rotation)heroTrail.rotation.z=player.face*(1.15-pr*2.3);
+    heroTrail.position.set(player.x-G.camX+player.face*14,player.y+player.z+34,3);
+  } else heroTrail.visible=false;
 }
 let cullFixed=false;
 function render(){
@@ -1312,9 +1354,9 @@ function render(){
   for(const m of shadowSprites)m.visible=false; kaiWeaponIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
   for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
   for(const d of drops){
-    if(d.t<2&&Math.floor(G.time*8)%2===0)continue;
-    drawShadow(d.x,d.y,26);
-    drawPropSprite(d.type,d.x,d.y,d.z);
+    drawShadow(d.x,d.y,Math.max(18,(PROP_H[d.type]||20)*.85)); // contact shadow on the floor lane
+    const blink=d.t<3?(Math.floor(G.time*7)%2===0?.3:1):1; // warn before despawn
+    drawPropSprite(d.type,d.x,d.y,d.z,1,false,1,0,false,blink);
   }
   const actors=[...enemies].sort((a,b)=>a.y-b.y);
   let playerDrawn=false;
@@ -1322,20 +1364,20 @@ function render(){
     if(!playerDrawn&&player.y<=e.y){ drawHero(); playerDrawn=true; }
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     if(e.hasWeapon&&e.state!=='down'&&poseFor(e).startsWith('walk'))
-      drawPropSprite(e.weapon,e.x+e.face*15,e.y,e.z+29+Math.abs(Math.sin(e.walkT*4.5))*1.6,e.face,true,.68,-.45*e.face,true);
+      drawPropSprite(e.weapon,e.x+e.face*17,e.y,e.z+32+Math.abs(Math.sin(e.walkT*4.5))*1.6,e.face,true,1,-.35*e.face,true);
     else if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind])
-      drawPropSprite(e.weapon,e.x+e.face*15,e.y,e.z+29,e.face,true,.68,(e.state==='windup'?-1.9:e.state==='strike'?.45:-.45)*e.face,true);
+      drawPropSprite(e.weapon,e.x+e.face*17,e.y,e.z+32,e.face,true,1,(e.state==='windup'?-1.9:e.state==='strike'?.45:-.35)*e.face,true);
     
   }
   if(!playerDrawn) drawHero();
   
   if(player.weapon&&playerPose().startsWith('walk')&&!(player.kind==='vex'&&(player.weapon==='bat'||player.weapon==='katana')))
-    drawPropSprite(player.weapon,player.x+player.face*15,player.y,player.z+29+Math.abs(Math.sin(player.walkT*4.5))*1.6,player.face,true,.68,-.45*player.face,true);
+    drawPropSprite(player.weapon,player.x+player.face*17,player.y,player.z+32+Math.abs(Math.sin(player.walkT*4.5))*1.6,player.face,true,1,-.35*player.face,true);
   else if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing')
-    drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,player.weapon==='crate'?1:.85,(playerPose()==='swing'?.55:-.75)*player.face,player.weapon!=='crate');
+    drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,1,(playerPose()==='swing'?.55:player.weapon==='bottle'?-.15:-.75)*player.face,player.weapon!=='crate');
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.55);
-  for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32);
+  for(const pt of particles) drawProp('spark',pt.x,pt.y,pt.z,.32,1,1,pt.col);
   if(G.goArrow&&Math.floor(G.time*3)%2===0){
     // GO arrow at right edge
     drawProp('spark',G.camX+W-24,64,54,1.5);
@@ -1395,21 +1437,22 @@ function loop(now){
   if(pressed.KeyM){ muted=!muted; showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
   if(pressed.Backquote) G.debug=!G.debug;
   if((pressed.Escape||pressed.KeyP)&&G.mode==='play') togglePause();
+  inputConsumed=false;
   if(G.mode==='play'&&!G.paused){
     acc+=dt; let n=0;
     while(acc>=STEP&&n<5){ updateWorld(STEP); acc-=STEP; n++; }
     if(n===5)acc=0;
-  } else { G.time+=dt; }
+  } else { G.time+=dt; inputConsumed=true; }
   if(typeof document!=='undefined'&&document.body&&document.body.classList)document.body.classList.toggle('playing',G.mode==='play');
   render();
   if(!G.firstFrameMs)G.firstFrameMs=performance.now()-BOOT;
   const js=performance.now()-t0;
   G.jsMs=G.jsMs?lerp(G.jsMs,js,.05):js;
-  for(const k in pressed)delete pressed[k];
+  if(inputConsumed)for(const k in pressed)delete pressed[k]; // presses survive hit-stop/dialogue/no-step frames
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,selectHero,startGame,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
+window.__game={G,player,HEROES,selectHero,startGame,toMenu,PROP_H,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};

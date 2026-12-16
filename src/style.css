@@ -140,3 +140,14 @@ body.touch:not(.playing) #pause-btn{display:none}
 @media (max-height:500px){#title{font-size:3.2em}.hero-face{width:2.4em;height:2.4em}#controls{font-size:.78em;line-height:1.45}#overlay{gap:.4em}}
 
 #pause-controls{color:#cfc6ae;font-weight:700;line-height:1.7;font-size:.9em;text-align:center;background:rgba(8,8,16,.55);padding:.4em .8em;border-radius:4px}
+
+/* v50: HUD target layout + pause buttons */
+.plate.right .plate-body{flex:1;min-width:0}
+.plate.right .name-row{justify-content:flex-end}
+#enemy-name{font-size:.88em;letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis}
+.plate.right .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pause-btns{display:flex;gap:.7em}
+#restart-btn,#menu-btn{pointer-events:auto;cursor:pointer;background:#12121c;color:#d8a43c;border:3px solid #d8a43c;
+ font:bold 16px monospace;padding:9px 22px;letter-spacing:2px;box-shadow:0 4px 0 #12121c}
+#restart-btn:active,#menu-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #12121c}
+#message{pointer-events:none}
