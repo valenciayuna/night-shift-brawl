@@ -436,9 +436,9 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(css.includes('#dlg-bars{z-index:38}')&&css.includes('.plate,#timer-box,#meter-wrap{z-index:41}'),
     'v64 HUD plates/timer above letterbox');
-  assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); advanceDialogue'),
+  assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); if(!e.repeat)advanceDialogue'),
     'v64 dub/skip blur + Enter preventDefault');
-  assert(main.includes('?.12:1')&&main.includes('dubAudio.volume=1'),
+  assert(main.includes('?.12:1')&&main.includes('a.volume=1'),
     'v64 music duck .12 + dub volume 1');
   game.selectHero('kai'); game.startGame(); frames(3);
   for(const sc of ['intro','mid','boss','clear']){
@@ -451,4 +451,32 @@ console.log('ALL SIM TESTS PASSED');
     game.skipDialogue(); frames(2);
   }
   console.log('ok - v64 letterbox/timer/blur/duck asserts');
+}
+
+// v65: opening dialogue visible after start, dub never sounds without dialogue on screen
+{
+  const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(css.includes('body.dialogue-on #touch-ui{display:none!important}'),
+    'v65 touch UI hidden while story dialogue on screen');
+  assert(main.includes('performance.now()-dlgShownAt<700'),
+    'v65 start tap cannot fall through into dialogue advance');
+  assert(main.includes('token===dubToken&&dialogueVisible()'),
+    'v65 pending dub play cannot speak after dialogue closes');
+  assert(main.includes('!dialogueVisible())return'),
+    'v65 playDub/speakFallback require visible dialogue');
+  for(const hero of ['kai','vex']){
+    game.selectHero(hero); game.startGame(); frames(3);
+    assert(game.dialogueActive(), 'v65 '+hero+' opening dialogue active after start');
+    assert(sandbox.document.getElementById('dialogue').style.display==='flex',
+      'v65 '+hero+' dialogue element display flex');
+    assert(game.dialogueVisible(), 'v65 '+hero+' dialogueVisible true');
+    const t0=game.G.timer, x0=game.enemies.map(e=>e.x); frames(120);
+    assert(game.G.timer===t0&&game.enemies.every((e,i)=>e.x===x0[i]),
+      'v65 '+hero+' fight frozen behind opening dialogue');
+    game.skipDialogue(); frames(2);
+    assert(!game.dialogueVisible()&&sandbox.document.getElementById('dialogue').style.display==='none',
+      'v65 '+hero+' dialogue hidden after skip');
+  }
+  console.log('ok - v65 dialogue visible + dub guard asserts');
 }

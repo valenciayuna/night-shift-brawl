@@ -211,3 +211,16 @@ body.touch:not(.playing) #pause-btn{display:none}
 #dlg-bars{z-index:38}
 .plate,#timer-box,#meter-wrap{z-index:41}
 #dialogue{z-index:42}
+
+/* v65: story dialogue unmissable on mobile, above touch controls, touch UI hidden while talking */
+#stage{z-index:30}
+body.touch #pause-btn{z-index:40}
+body.dialogue-on #touch-ui{display:none!important}
+body.dialogue-on #pause-btn{display:none!important}
+#dialogue{visibility:visible;opacity:1}
+@media (max-width:700px){
+  #dialogue{left:2%;right:2%;bottom:3%;padding:8px;gap:8px;max-height:52%}
+  #dlg-portrait-wrap{width:56px;height:56px;flex-basis:56px}
+  #dlg-text{font-size:.95em}
+  #dlg-en{font-size:.78em}
+}

@@ -859,7 +859,7 @@ function spawnBoss(){
 }
 // ---------- story dialogue: animated portraits + English dub ----------
 let dlgLines=[],dlgIdx=0,dlgChars=0,dlgTimer=null,dlgOnEnd=null,dlgSpeakerKind=null;
-let dubOn=true, dubAudio=null, audioUnlocked=false;
+let dubOn=true, dubAudio=null, audioUnlocked=false, dubToken=0, dlgShownAt=0;
 function unlockAudio(){ audioUnlocked=true;
   try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==='suspended')audioCtx.resume(); }catch(e){} }
@@ -871,32 +871,47 @@ function sceneLines(scene,stage=G.stage){
   if(scene==='ending')return SCENES[hero+'Ending']||[];
   return SCENES[hero]?.[stage]?.[scene]||[];
 }
+function dialogueVisible(){
+  const d=$('dialogue');
+  return dialogueActive()&&!!d&&d.style.display==='flex';
+}
 function showScene(scene,onEnd=null,stage=G.stage){
   const lines=sceneLines(scene,stage);
   if(!lines.length){ if(onEnd)onEnd(); return false; }
-  dlgLines=lines; dlgIdx=0; dlgOnEnd=onEnd;
+  dlgLines=lines; dlgIdx=0; dlgOnEnd=onEnd; dlgShownAt=performance.now();
+  if(typeof document!=='undefined'&&document.body&&document.body.classList)
+    document.body.classList.add('dialogue-on');
   const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.add('on');
   renderDialogue(); return true;
 }
 function showDialogue(idx){ return showScene('intro',null,idx); }
 function stopDub(){
-  if(dubAudio){ try{dubAudio.pause();}catch(e){} dubAudio=null; }
+  dubToken++; // invalidate any pending play(): it must never start after dialogue closes
+  if(dubAudio){ const a=dubAudio; dubAudio=null;
+    try{a.pause(); a.removeAttribute('src'); a.load();}catch(e){} }
   if(typeof speechSynthesis!=='undefined')try{speechSynthesis.cancel();}catch(e){}
 }
 function playDub(line){
   stopDub();
-  if(!dubOn||muted||!audioUnlocked)return;
+  // dub only ever sounds while the dialogue box is actually on screen
+  if(!dubOn||muted||!audioUnlocked||!dialogueVisible())return;
+  const token=dubToken;
   const [, , ,en,,id]=line;
   const url=id&&DUB_FILES['./assets/dub/'+id+'.mp3'];
   if(url&&typeof Audio!=='undefined'){
-    try{ dubAudio=new Audio(url); dubAudio.volume=1;
-      const pr=dubAudio.play(); if(pr&&pr.catch)pr.catch(()=>speakFallback(en)); return;
+    try{ const a=new Audio(url); a.volume=1; dubAudio=a;
+      const pr=a.play();
+      if(pr&&pr.catch)pr.catch(()=>{
+        // a rejected pending play (paused by skip/advance) is NOT a reason to speak
+        if(token===dubToken&&dialogueVisible())speakFallback(en);
+      });
+      return;
     }catch(e){}
   }
-  speakFallback(en);
+  if(token===dubToken)speakFallback(en);
 }
 function speakFallback(en){
-  if(!dubOn||muted||typeof speechSynthesis==='undefined')return;
+  if(!dubOn||muted||!dialogueVisible()||typeof speechSynthesis==='undefined')return;
   try{ const u=new SpeechSynthesisUtterance(en); u.lang='en-US';
     u.pitch=dlgSpeakerKind==='vex'?1.25:dlgSpeakerKind==='landlord'?.6:.85; u.rate=1.02; u.volume=1;
     speechSynthesis.speak(u); }catch(e){}
@@ -906,6 +921,8 @@ function endDialogue(){
   stopDub();
   const d=$('dialogue'); if(d){ d.style.display='none'; if(d.classList)d.classList.remove('speaking'); }
   const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.remove('on');
+  if(typeof document!=='undefined'&&document.body&&document.body.classList)
+    document.body.classList.remove('dialogue-on');
   dlgSpeakerKind=null;
   const cb=dlgOnEnd; dlgOnEnd=null; if(cb)cb();
 }
@@ -956,10 +973,12 @@ function toggleDub(){
 }
 addEventListener('keydown',e=>{
   if(e.code==='KeyN'){ toggleDub(); return; }
-  if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space')){ if(e.preventDefault)e.preventDefault(); advanceDialogue(); }
+  if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space')){ if(e.preventDefault)e.preventDefault(); if(!e.repeat)advanceDialogue(); }
 });
 { const _dlg=typeof document!=='undefined'&&document.getElementById('dialogue');
-  if(_dlg&&_dlg.addEventListener)_dlg.addEventListener('click',advanceDialogue);
+  if(_dlg&&_dlg.addEventListener)_dlg.addEventListener('click',()=>{
+    if(performance.now()-dlgShownAt<700)return; // start tap fall-through guard
+    advanceDialogue(); });
   const _skip=typeof document!=='undefined'&&document.getElementById('dlg-skip');
   if(_skip&&_skip.addEventListener)_skip.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); skipDialogue(); });
   const _dub=typeof document!=='undefined'&&document.getElementById('dlg-dub');
@@ -1634,7 +1653,7 @@ function loop(now){
     if(pressed.Digit1)selectHero('kai');
     if(pressed.Digit2)selectHero('vex');
   }
-  if(pressed.Enter&&(G.mode==='title'||G.mode==='over'||G.mode==='win')) startGame();
+  if(pressed.Enter&&(G.mode==='title'||G.mode==='over'||G.mode==='win')){ delete pressed.Enter; startGame(); }
   if(pressed.KeyM){ muted=!muted; showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
   if(pressed.Backquote) G.debug=!G.debug;
   if((pressed.Escape||pressed.KeyP)&&G.mode==='play') togglePause();
@@ -1653,7 +1672,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,showScene,sceneLines,toggleDub,SCENES,THEMES,BOSS_THEME,togglePause,setPaused,showMsg,
+window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,THEMES,BOSS_THEME,togglePause,setPaused,showMsg,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
