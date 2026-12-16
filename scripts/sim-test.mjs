@@ -463,8 +463,8 @@ console.log('ALL SIM TESTS PASSED');
     'v65 start tap cannot fall through into dialogue advance');
   assert(!main.includes('speechSynthesis.speak')&&!main.includes('speakFallback'),
     'v68 no TTS fallback can voice anything during gameplay');
-  assert(!main.includes('th.lead')&&main.includes("beep(th.arp[i],.045,'square'"),
-    'v69 no legato lead, staccato pluck arp only');
+  assert(!main.includes('th.lead')&&!main.includes('th.arp')&&!main.includes('arp:['),
+    'v70 no lead, no arpeggio: music is low bass + drums only');
   assert(main.includes('!dialogueVisible())return'),
     'v65 playDub/speakFallback require visible dialogue');
   for(const hero of ['kai','vex']){
@@ -518,8 +518,9 @@ console.log('ALL SIM TESTS PASSED');
 // v67: no vocal-like lead, wave banner after dialogue
 {
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert(game.THEMES.every(t=>t.arp&&!t.lead)&&game.BOSS_THEME.arp&&!game.BOSS_THEME.lead,
-    'v69 all themes arp, no lead');
+  assert(game.THEMES.every(t=>!t.arp&&!t.lead&&Math.max(...t.bass)<110)
+    &&!game.BOSS_THEME.arp&&!game.BOSS_THEME.lead&&Math.max(...game.BOSS_THEME.bass)<110,
+    'v70 all themes bass-only under vocal register, no arp/lead');
   assert(main.includes('a.volume=0; a.pause()'),'v67 dub hard-stop volume 0');
   game.selectHero('kai'); game.startGame(); frames(5);
   assert(game.dialogueActive(),'v67 intro dialogue open');
