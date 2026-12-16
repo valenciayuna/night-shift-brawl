@@ -614,7 +614,7 @@ addEventListener('keyup',e=>keys[e.code]=false);
 
 // ---------- game data ----------
 const TYPES={
-  spike:{name:'SPIKE',hp:42,speed:34,dmg:9,score:100,scale:1,range:30,windup:.55,cd:1.5,weapon:'bat'},
+  spike:{name:'SPIKE',hp:42,speed:34,dmg:6,score:100,scale:1,range:30,windup:.55,cd:1.5,weapon:'bat'},
   cobra:{name:'COBRA',hp:34,speed:62,dmg:6,score:150,scale:.96,range:28,windup:.28,cd:1.1,weapon:'pipe'},
   gorate:{name:'GORATE',hp:95,speed:24,dmg:14,score:300,scale:1.18,range:34,windup:.7,cd:1.9,weapon:'crate',heavy:true},
   vex:{name:'VEX',hp:48,speed:72,dmg:8,score:200,scale:.97,range:30,windup:.24,cd:1.0,weapon:'bat'},
@@ -752,12 +752,12 @@ function hurtPlayer(dmg,fromX){
     player.x+=(player.x<fromX?-1:1)*7; addSpark(player.x,player.y,30); addParticles(player.x,player.y,6);
     beep(520,.07,'square',.08,-220); return; }
   player.hp-=dmg; player.flash=.1; player.iframes=1.1; player.state='hurt'; player.t=.32;
-  player.vx=(player.x<fromX?-1:1)*95; player.weapon=null;
+  player.vx=(player.x<fromX?-1:1)*95;
   G.hitStop=Math.max(G.hitStop,.07); G.shake=Math.min(1,G.shake+.5); SFX.hurt();
   if(player.hp<=0){
     G.lives--;
     if(G.lives<0){ player.dead=true; player.state='down'; setTimeout(()=>gameOver(false),900); }
-    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=2.2; showMsg('BANGKIT! ×'+G.lives,1.3); }
+    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
 function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,76),t:14,vz:120,z:26,vx:rand(-40,40)}); }
