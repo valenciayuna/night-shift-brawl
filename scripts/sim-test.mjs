@@ -37,7 +37,7 @@ const sandbox = {
   document:{ getElementById:id=>elements[id]??=el(),
              createElement:()=>el() },
   location:{ search:'' },
-  addEventListener:(type,fn)=>{ keyHandlers[type]=fn; },
+  addEventListener:(type,fn)=>{ const prev=keyHandlers[type]; keyHandlers[type]=prev?e=>{prev(e);fn(e);}:fn; },
   requestAnimationFrame:cb=>{ rafCb=cb; }
 };
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
@@ -64,19 +64,57 @@ function assert(cond,msg){ if(!cond) throw new Error('FAIL: '+msg); console.log(
 
 frames(5);
 assert(game.metrics().mode==='title','title screen loads');
+// character select: Vex fast/fragile, Kai balanced
+game.selectHero('vex');
+assert(game.player.kind==='vex'&&game.player.maxHp===85,'select Vex: kind+HP 85');
+assert(game.HEROES.vex.speed>game.HEROES.kai.speed&&game.HEROES.vex.dmgMul<1,'Vex faster, lower damage');
+frames(2,['Digit1']);
+assert(game.player.kind==='kai'&&game.player.maxHp===100,'key 1 reselects Kai');
+frames(2,['Digit2']);
+assert(game.player.kind==='vex','key 2 selects Vex');
+game.selectHero('kai');
 game.startGame(); frames(30);
 assert(game.metrics().alive===2,'stage 1 wave 1 spawns 2 Spike');
 assert(game.player.hp===100,'player starts full HP');
 // story dialogue must freeze the fight while it is on screen
 assert(game.dialogueActive(),'stage 1 opens with story dialogue');
 const frozenX = game.enemies.map(e=>e.x);
-frames(120);
+const frozenTimer = game.G.timer, frozenScore = game.G.score;
+frames(180); // 3 full seconds of reading
 assert(game.enemies.every((e,i)=>e.x===frozenX[i]),'enemies stay frozen during dialogue');
 assert(game.player.hp===100,'player takes no damage during dialogue');
+assert(game.G.timer===frozenTimer,'timer frozen during dialogue');
+assert(game.G.score===frozenScore,'score frozen during dialogue');
 dismissDialogue(); autoDlg = true;
 assert(!game.dialogueActive(),'dialogue dismisses with advance taps');
 frames(30);
 assert(game.enemies.some((e,i)=>e.x!==frozenX[i]),'enemies move again after dialogue');
+assert(game.G.timer<frozenTimer,'timer runs again after dialogue');
+// acceleration is felt, not snap: 1 frame of input is well below full speed
+game.player.mvx=0; game.player.x=80; game.player.y=52;
+frames(1,['ArrowRight']);
+assert(game.player.mvx>0&&game.player.mvx<70,'hero accelerates gradually (mvx='+game.player.mvx.toFixed(0)+' after 1 frame)');
+frames(45,['ArrowRight']);
+assert(game.player.mvx>95,'hero reaches near full speed (mvx='+game.player.mvx.toFixed(0)+')');
+const stopX=game.player.x; frames(20);
+assert(Math.abs(game.player.mvx)<25,'hero friction settles after release (mvx='+game.player.mvx.toFixed(0)+')');
+// enemy separation: stack both Spike on one point, they must un-stack
+const [ea,eb]=game.enemies;
+ea.x=eb.x=game.player.x+210; ea.y=eb.y=52; ea.state=eb.state='chase'; ea.mvx=eb.mvx=0; ea.mvy=eb.mvy=0;
+frames(40);
+const sepD=Math.hypot(ea.x-eb.x,(ea.y-eb.y)*1.8);
+assert(sepD>=26,'enemies separate from a stack (dist='+sepD.toFixed(0)+')');
+// enemy-hero separation: enemy inside hero gets pushed out
+ea.x=game.player.x+4; ea.y=game.player.y; ea.state='chase';
+frames(15);
+assert(Math.hypot(ea.x-game.player.x,(ea.y-game.player.y)*1.8)>=20,'enemy pushed out of hero body');
+// honest pickup: E swaps weapon even while armed (prompt never lies)
+game.player.weapon='bat'; game.player.weaponDur=7;
+game.drops.push({type:'pipe',x:game.player.x,y:game.player.y,t:14,z:0,vz:0,vx:0});
+assert(game.nearestDrop()?.type==='pipe','pickup prompt target is the nearest drop');
+frames(2,['KeyE']);
+assert(game.player.weapon==='pipe','E picks up / swaps weapon while armed');
+game.player.weapon=null; game.player.hp=100;
 
 // fight: teleport next to each enemy and combo until wave clears (max ~90s sim)
 function clearWave(label){
@@ -94,6 +132,7 @@ function clearWave(label){
 }
 clearWave('wave 1');
 console.log('score after wave1', game.G.score, 'drops', game.drops.length);
+assert(game.G.score>=200,'score rose on KOs (2 Spike = 200+)');
 // walk right through gate to trigger next waves, clear all of stage 1 incl boss
 for(let w=0; w<4; w++){
   game.player.x=game.G.gateX-10; frames(30);
