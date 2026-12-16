@@ -461,8 +461,10 @@ console.log('ALL SIM TESTS PASSED');
     'v65 touch UI hidden while story dialogue on screen');
   assert(main.includes('performance.now()-dlgShownAt<700'),
     'v65 start tap cannot fall through into dialogue advance');
-  assert(main.includes('token===dubToken&&dialogueVisible()'),
-    'v65 pending dub play cannot speak after dialogue closes');
+  assert(!main.includes('speechSynthesis.speak')&&!main.includes('speakFallback'),
+    'v68 no TTS fallback can voice anything during gameplay');
+  assert(main.includes('leadHoldUntil=performance.now()+3000'),
+    'v68 music lead held 3s after dialogue ends');
   assert(main.includes('!dialogueVisible())return'),
     'v65 playDub/speakFallback require visible dialogue');
   for(const hero of ['kai','vex']){

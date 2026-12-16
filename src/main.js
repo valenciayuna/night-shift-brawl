@@ -688,7 +688,7 @@ const THEMES=[
 ];
 const BOSS_THEME={step:132,bass:[36.7,36.7,43.7,36.7,36.7,51.9,49,43.7,36.7,36.7,43.7,36.7,65.4,61.7,51.9,49],
  lead:[146.8,0,174.6,146.8,0,220,0,196,146.8,0,174.6,0,261.6,0,220,0]};
-let musicStep=0, musicTimer=null, musicThemeKey='';
+let musicStep=0, musicTimer=null, musicThemeKey='', leadHoldUntil=0;
 function noiseHit(dur=.04,vol=.02,hi=true){
   if(muted||!audioCtx)return;
   try{ const n=audioCtx.sampleRate*dur, buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),
@@ -706,7 +706,7 @@ function musicTick(){
   if(key!==musicThemeKey){ musicThemeKey=key; musicStep=0; restartMusicTimer(th.step); }
   const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.12:1;
   if(th.bass[i])beep(th.bass[i],.22,'triangle',.11*duck);
-  if(th.lead[i])beep(th.lead[i],.15,'triangle',.02*duck); // triangle lead: square read as vocal formant
+  if(th.lead[i]&&performance.now()>leadHoldUntil)beep(th.lead[i],.15,'triangle',.02*duck); // lead held 3s after dialogue: two-note lead read as vocal
   if(i%4===0)noiseHit(.09,.05*duck,false);          // kick thump
   if(i%4===2)noiseHit(.05,.035*duck,false);         // snare-ish
   if(i%2===1)noiseHit(.03,.012*duck,true);          // hat
@@ -902,7 +902,7 @@ function showDialogue(idx){ return showScene('intro',null,idx); }
 function stopDub(){
   dubToken++; // invalidate any pending play(): it must never start after dialogue closes
   if(dubAudio){ const a=dubAudio; dubAudio=null;
-    try{a.volume=0; a.pause(); a.removeAttribute('src'); a.load();}catch(e){} }
+    try{a.muted=true; a.volume=0; a.pause(); a.removeAttribute('src'); a.load();}catch(e){} }
   if(typeof speechSynthesis!=='undefined')try{speechSynthesis.cancel();}catch(e){}
 }
 function playDub(line){
@@ -915,24 +915,15 @@ function playDub(line){
   if(url&&typeof Audio!=='undefined'){
     try{ const a=new Audio(url); a.volume=1; dubAudio=a;
       const pr=a.play();
-      if(pr&&pr.catch)pr.catch(()=>{
-        // a rejected pending play (paused by skip/advance) is NOT a reason to speak
-        if(token===dubToken&&dialogueVisible())speakFallback(en);
-      });
+      if(pr&&pr.catch)pr.catch(()=>{}); // rejected play stays silent: NO TTS fallback ever
       return;
     }catch(e){}
   }
-  if(token===dubToken)speakFallback(en);
-}
-function speakFallback(en){
-  if(!dubOn||muted||!dialogueVisible()||typeof speechSynthesis==='undefined')return;
-  try{ const u=new SpeechSynthesisUtterance(en); u.lang='en-US';
-    u.pitch=dlgSpeakerKind==='vex'?1.25:dlgSpeakerKind==='landlord'?.6:.85; u.rate=1.02; u.volume=1;
-    speechSynthesis.speak(u); }catch(e){}
+  // no dub file = silence; speechSynthesis fallback removed (vocal artifact in gameplay)
 }
 function endDialogue(){
   if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
-  stopDub();
+  stopDub(); leadHoldUntil=performance.now()+3000;
   const d=$('dialogue'); if(d){ d.style.display='none'; if(d.classList)d.classList.remove('speaking'); }
   const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.remove('on');
   if(typeof document!=='undefined'&&document.body&&document.body.classList)
