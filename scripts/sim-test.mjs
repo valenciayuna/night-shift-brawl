@@ -565,3 +565,19 @@ console.log('ALL SIM TESTS PASSED');
   game.skipDialogue();
   console.log('ok - v72 instrumental file music asserts');
 }
+
+// v73: mobile blank-black fix — boot screen, lazy assets, audio fallback
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const index=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert(index.includes('id="boot-loading"')&&index.includes('id="boot-bar"'),'v73 loading screen in static HTML');
+  assert(index.includes('width:min(100vw,177.78vh)'),'v73 stage sized by CSS before JS runs');
+  assert(index.includes('__bootFail')&&index.includes('boot-retry'),'v73 visible error + retry, never silent black');
+  assert(!main.includes('eager:true'),'v73 dub/music glob not eager');
+  assert(!main.includes('new THREE.TextureLoader().load'),'v73 no eager TextureLoader at boot');
+  assert(main.includes('function lazyTexture')&&main.includes('MEMUAT STAGE 1'),'v73 lazy textures + essential preload progress');
+  assert(main.includes('webglcontextlost'),'v73 WebGL context-loss shows message');
+  const bs=game.bootState();
+  assert(bs.started>0&&bs.loaded>0,'v73 essential textures started/loaded ('+bs.loaded+'/'+bs.started+')');
+  console.log('ok - v73 boot/lazy asserts');
+}

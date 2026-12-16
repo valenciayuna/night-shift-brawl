@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SCENES } from './story.js';
-const DUB_FILES=import.meta.glob('./assets/dub/*.mp3',{eager:true,query:'?url',import:'default'});
-const MUSIC_FILES=import.meta.glob('./assets/music/*.ogg',{eager:true,query:'?url',import:'default'});
+const DUB_FILES=import.meta.glob('./assets/dub/*.mp3',{query:'?url',import:'default'}); // lazy: no dub downloads at boot
+const MUSIC_FILES=import.meta.glob('./assets/music/*.ogg',{query:'?url',import:'default'}); // lazy: only current stage+boss fetched
 import bgRooftop from './assets/bg-rooftop.jpg';
 import bgAlley from './assets/bg-alley.jpg';
 import bgWarehouse from './assets/bg-warehouse.jpg';
@@ -73,6 +73,9 @@ const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,v
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
+const bootProgress=(pct,msg)=>{ try{ if(typeof window!=='undefined'&&window.__bootProgress)window.__bootProgress(pct,msg); }catch(e){} };
+const bootFail=msg=>{ try{ if(typeof window!=='undefined'&&window.__bootFail)window.__bootFail(msg); }catch(e){} };
+bootProgress(12,'MENYIAPKAN MESIN GAME…');
 const W = 320, H = 180, STEP = 1 / 60;
 const PAL = {
   ink:'#12121c', bone:'#e8e0d0', red:'#c03030', gold:'#d8a43c', concrete:'#4a4a58',
@@ -87,9 +90,18 @@ const dist2=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.6);
 
 // ---------- renderer / scene ----------
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+let renderer;
+try{
+  renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false});
+}catch(e){
+  bootFail('WebGL tidak bisa jalan di browser ini: '+(e&&e.message||e));
+  throw e;
+}
 renderer.setPixelRatio(1);
 renderer.setSize(W*3,H*3,false);
+if(canvas.addEventListener)canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault(); bootFail('Grafis (WebGL) terputus — memori HP penuh. Tutup tab lain lalu coba lagi.');
+});
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x12121c);
 const camera = new THREE.OrthographicCamera(0,W,H,0,-10,10);
@@ -275,6 +287,39 @@ const atlasTex = new THREE.CanvasTexture(atlasCanvas);
 atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter;
 atlasTex.generateMipmaps = false; atlasTex.colorSpace = THREE.SRGBColorSpace;
 
+// ---------- lazy textures: nothing downloads until first needed ----------
+// Boot used to TextureLoader().load() every sheet/prop/background at once
+// (~20MB, hundreds of cloned GPU textures) — mobile sat on blank black.
+// Now each source is a placeholder until ensure() is called for the stage/
+// character/prop actually on screen; failures keep the placeholder and the
+// game keeps running instead of dying on a black screen.
+const _phCv=document.createElement('canvas'); _phCv.width=_phCv.height=2;
+try{ const c=_phCv.getContext('2d'); c.fillStyle='rgba(0,0,0,0)'; c.fillRect(0,0,2,2); }catch(e){}
+const lazyStats={started:0,loaded:0,failed:0};
+function lazyTexture(src){
+  const base=new THREE.CanvasTexture(_phCv);
+  base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
+  base.minFilter=THREE.LinearFilter; base.generateMipmaps=false;
+  const lazy={src,base,clones:[],started:false,loaded:false,failed:false,promise:null,
+    cloneTex(){ const t=base.clone(); t.needsUpdate=true; t.generateMipmaps=false;
+      t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; lazy.clones.push(t); return t; },
+    ensure(){
+      if(lazy.promise)return lazy.promise;
+      lazy.started=true; lazyStats.started++;
+      if(!src||typeof Image==='undefined'){ lazy.loaded=true; lazyStats.loaded++; lazy.promise=Promise.resolve(true); return lazy.promise; }
+      lazy.promise=new Promise(resolve=>{
+        const img=new Image(); img.decoding='async';
+        img.onload=()=>{ lazy.loaded=true; lazyStats.loaded++;
+          base.image=img; base.needsUpdate=true;
+          for(const t of lazy.clones){ t.image=img; t.needsUpdate=true; }
+          resolve(true); };
+        img.onerror=()=>{ lazy.failed=true; lazyStats.failed++; resolve(false); }; // placeholder stays, game continues
+        img.src=src;
+      });
+      return lazy.promise;
+    }};
+  return lazy;
+}
 function makeSprite(w=54,h=64){
   const tex = atlasTex.clone(); tex.needsUpdate = true;
   tex.repeat.set(CELL_W/ATLAS_W, CELL_H/ATLAS_H);
@@ -294,12 +339,7 @@ const SHEET_SRC={kai:sheetKai,spike:sheetSpike,cobra:sheetCobra,gorate:sheetGora
   warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord,vex:sheetVex,bruno:sheetBruno};
 const CHAR_H={kai:62,spike:63,cobra:61,gorate:72,warden:80,cutter:68,landlord:88,vex:63,bruno:70};
 const sheetTex={};
-for(const [name,src] of Object.entries(SHEET_SRC)){
-  const t=new THREE.TextureLoader().load(src);
-  t.colorSpace=THREE.SRGBColorSpace;
-  t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter;
-  sheetTex[name]=t;
-}
+for(const [name,src] of Object.entries(SHEET_SRC)) sheetTex[name]=lazyTexture(src);
 const POSE_CELL={punch1:3,punch2:4,punch3:5,kick:6,jump:7,hurt:8,down:9,windup:10,
   swing:11,block:12,dash:13,special:14,grab:15,throw:15};
 function poseCell(pose){
@@ -310,8 +350,8 @@ function poseCell(pose){
 const charPools={};
 for(const kind of Object.keys(SHEET_SRC)){
   charPools[kind]=[];
-  for(let i=0;i<10;i++){
-    const tex=sheetTex[kind].clone(); tex.needsUpdate=true; tex.repeat.set(.248,.248);
+  for(let i=0;i<6;i++){
+    const tex=sheetTex[kind].cloneTex(); tex.repeat.set(.248,.248);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -324,14 +364,12 @@ const RUN_SRC={kai:runKai,spike:runSpike,cobra:runCobra,vex:runVex,gorate:runGor
 // 288x256 cells by scripts/repack-run-sheets.py). These are NOT all 8:
 // slicing spike's 11 figures as 8 frames cut bodies in half.
 const RUN_FRAMES={kai:8,spike:11,cobra:9,vex:10,gorate:9,bruno:9,warden:9,cutter:9};
-const runPools={};
+const runPools={}, runTex={};
 for(const [kind,src] of Object.entries(RUN_SRC)){
-  const base=new THREE.TextureLoader().load(src);
-  base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
-  base.minFilter=THREE.LinearMipmapLinearFilter;
+  const base=lazyTexture(src); runTex[kind]=base;
   runPools[kind]=[];
-  for(let i=0;i<10;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/RUN_FRAMES[kind],1);
+  for(let i=0;i<6;i++){
+    const tex=base.cloneTex(); tex.repeat.set(1/RUN_FRAMES[kind],1);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -345,14 +383,12 @@ for(const [kind,src] of Object.entries(RUN_SRC)){
 const ARMED_RUN_SRC={kai:armedRunKai,spike:armedRunSpike,cobra:armedRunCobra,
   gorate:armedRunGorate,bruno:armedRunBruno,vex:armedRunVex,warden:armedRunWarden};
 const ARMED_RUN_FRAMES={kai:8,spike:11,cobra:9,gorate:9,bruno:9,vex:10,warden:9};
-const armedRunPools={};
+const armedRunPools={}, armedRunTex={};
 for(const [kind,src] of Object.entries(ARMED_RUN_SRC)){
-  const base=new THREE.TextureLoader().load(src);
-  base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
-  base.minFilter=THREE.LinearMipmapLinearFilter;
+  const base=lazyTexture(src); armedRunTex[kind]=base;
   armedRunPools[kind]=[];
-  for(let i=0;i<10;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(1/ARMED_RUN_FRAMES[kind],1);
+  for(let i=0;i<6;i++){
+    const tex=base.cloneTex(); tex.repeat.set(1/ARMED_RUN_FRAMES[kind],1);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -362,12 +398,12 @@ for(const [kind,src] of Object.entries(ARMED_RUN_SRC)){
 const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3,bat:0,crate:2};
 const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a',bat:'c',crate:'a'};
 const kaiWeaponPool=[];
+const weaponTex={};
 for(const [src,heroKind] of [[kaiWeaponsB,'kai'],[kaiWeaponsA,'kai'],[kaiWeaponsC,'kai'],[vexWeaponsB,'vex'],[vexWeaponsA,'vex'],[vexWeaponsC,'vex']]){
-  const base=new THREE.TextureLoader().load(src);
-  base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
-  base.minFilter=THREE.LinearMipmapLinearFilter;
-  for(let i=0;i<4;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.248,.248);
+  const sheetName=(src===kaiWeaponsB||src===vexWeaponsB)?'b':(src===kaiWeaponsA||src===vexWeaponsA)?'a':'c';
+  const base=lazyTexture(src); weaponTex[heroKind+sheetName]=base;
+  for(let i=0;i<3;i++){
+    const tex=base.cloneTex(); tex.repeat.set(.248,.248);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -375,14 +411,12 @@ for(const [src,heroKind] of [[kaiWeaponsB,'kai'],[kaiWeaponsA,'kai'],[kaiWeapons
   } }
 let kaiWeaponIdx=0;
 const ARMED_SRC={spike:armedSpike,cobra:armedCobra,vex:armedVex,gorate:armedGorate,bruno:armedBruno,warden:armedWarden};
-const armedPools={};
+const armedPools={}, armedTex={};
 for(const [kind,src] of Object.entries(ARMED_SRC)){
-  const base=new THREE.TextureLoader().load(src);
-  base.colorSpace=THREE.SRGBColorSpace; base.magFilter=THREE.LinearFilter;
-  base.minFilter=THREE.LinearMipmapLinearFilter;
+  const base=lazyTexture(src); armedTex[kind]=base;
   armedPools[kind]=[];
-  for(let i=0;i<8;i++){
-    const tex=base.clone(); tex.needsUpdate=true; tex.repeat.set(.248,.992);
+  for(let i=0;i<5;i++){
+    const tex=base.cloneTex(); tex.repeat.set(.248,.992);
     const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
@@ -392,6 +426,10 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
 const charIdxByKind={};
 let lastHeroOpacity=1;
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0,hero=false){
+  if(sheetTex[kind])sheetTex[kind].ensure();
+  if(pose.startsWith('walk')){ if(weapon&&armedRunTex[kind])armedRunTex[kind].ensure(); else if(runTex[kind])runTex[kind].ensure(); }
+  if(weapon&&armedTex[kind])armedTex[kind].ensure();
+  if(hero&&weapon&&weaponTex[kind+WEAPON_SHEET[weapon]])weaponTex[kind+WEAPON_SHEET[weapon]].ensure();
   if(weapon&&!hero&&armedPools[kind]&&(pose.startsWith('idle')||pose==='windup'||pose==='swing'||pose==='hurt')){
     const idx=charIdxByKind[kind]||0; if(idx>=armedPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
@@ -484,16 +522,12 @@ const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chai
 const PROP_H={barrel:34,crate:24,bat:30,pipe:30,chain:20,katana:34,bottle:15,wrench:22,cone:26,
   trashcan:32,box:28,food:16,soda:13,medkit:17,crowbar:30,brick:16};
 const propTex={};
-for(const [name,src] of Object.entries(PROP_SRC)){
-  const t=new THREE.TextureLoader().load(src);
-  t.colorSpace=THREE.SRGBColorSpace; t.magFilter=THREE.LinearFilter;
-  t.minFilter=THREE.LinearMipmapLinearFilter; propTex[name]=t;
-}
+for(const [name,src] of Object.entries(PROP_SRC)) propTex[name]=lazyTexture(src);
 const propPools={};
 for(const name of Object.keys(PROP_SRC)){
   propPools[name]=[];
-  for(let i=0;i<8;i++){
-    const mat=new THREE.MeshBasicMaterial({map:propTex[name],transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
+  for(let i=0;i<5;i++){
+    const mat=new THREE.MeshBasicMaterial({map:propTex[name].cloneTex(),transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
     mesh.visible=false; scene.add(mesh);
     propPools[name].push({mesh,mat});
@@ -554,7 +588,7 @@ function drawPropSprite(name,x,y,z=0,flip=1,front=false,scale=1,rot=0,held=false
   const pool=propPools[name]; if(!pool)return;
   const idx=propIdx[name]||0; if(idx>=pool.length)return;
   propIdx[name]=idx+1;
-  const spr=pool[idx], img=propTex[name].image;
+  if(propTex[name])propTex[name].ensure(); const spr=pool[idx], img=propTex[name]&&propTex[name].base.image;
   const len=(PROP_H[name]||20)*scale, ar=img&&img.width?img.width/img.height:1;
   const w=ar>=1?len:len*ar, h=ar>=1?len/ar:len;
   spr.mesh.visible=true;
@@ -626,12 +660,8 @@ function bgTexture(kind, layer){
   return t;
 }
 const BG_IMAGES=[bgRooftop,bgAlley,bgWarehouse,bgSubway,bgDojo];
-const bgImageTex=BG_IMAGES.map(src=>{
-  const t=new THREE.TextureLoader().load(src);
-  t.wrapS=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace;
-  t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter;
-  return t;
-});
+const bgLazy=BG_IMAGES.map(src=>{ const l=lazyTexture(src); l.base.wrapS=THREE.RepeatWrapping; return l; });
+const bgImageTex=bgLazy.map(l=>l.base);
 function setPortrait(el,kind){
   if(!el||!el.dataset||el.dataset.kind===kind)return;
   el.dataset.kind=kind; el.textContent='';
@@ -654,6 +684,7 @@ for(let i=0;i<2;i++){
   bgLayers.push({mesh:m,tex});
 }
 function setStageBg(kind){
+  if(bgLazy[kind])bgLazy[kind].ensure();
   bgLayers[0].tex=bgImageTex[kind]; bgLayers[0].mesh.material.map=bgImageTex[kind];
   bgLayers[0].mesh.material.needsUpdate=true;
   const old=bgLayers[1].tex; bgLayers[1].tex=bgTexture(kind,1);
@@ -677,12 +708,21 @@ function ensureMusicGain(){
   if(!musicGain){ musicGain=audioCtx.createGain(); musicGain.gain.value=0; musicGain.connect(audioCtx.destination); }
   return musicGain;
 }
+function resolveAssetUrl(entry){
+  if(!entry)return Promise.resolve(null);
+  if(typeof entry==='string')return Promise.resolve(entry);
+  try{ return Promise.resolve(entry()).then(m=>(m&&m.default)||m||null).catch(()=>null); }
+  catch(e){ return Promise.resolve(null); }
+}
 function loadMusicBuffer(key){
   if(musicBuffers[key])return Promise.resolve(musicBuffers[key]);
   if(musicLoading[key])return musicLoading[key];
-  const url=MUSIC_FILES['./assets/music/'+key+'.ogg'];
-  if(!url||!audioCtx||typeof fetch==='undefined')return Promise.resolve(null);
-  musicLoading[key]=fetch(url).then(r=>r.arrayBuffer())
+  if(!audioCtx||typeof fetch==='undefined')return Promise.resolve(null);
+  // lazy glob: only this track's chunk/URL resolves, nothing at boot;
+  // any fetch/decode failure (OGG unsupported etc.) = silence, game runs on
+  musicLoading[key]=resolveAssetUrl(MUSIC_FILES['./assets/music/'+key+'.ogg'])
+    .then(url=>{ if(!url)throw new Error('no music url'); return fetch(url); })
+    .then(r=>{ if(!r.ok)throw new Error('music '+r.status); return r.arrayBuffer(); })
     .then(data=>audioCtx.decodeAudioData(data))
     .then(buf=>{ musicBuffers[key]=buf; delete musicLoading[key]; updateMusic(); return buf; })
     .catch(()=>{ delete musicLoading[key]; return null; });
@@ -926,14 +966,18 @@ function playDub(line){
   if(!dubOn||muted||!audioUnlocked||!dialogueVisible())return;
   const token=dubToken;
   const [, , ,en,,id]=line;
-  const url=id&&DUB_FILES['./assets/dub/'+id+'.mp3'];
-  if(url&&typeof Audio!=='undefined'){
-    try{ const a=new Audio(url); a.volume=1; a.loop=false; dubAudio=a;
-      a.onended=()=>{ if(dubAudio===a)dubAudio=null; };
-      const pr=a.play();
-      if(pr&&pr.catch)pr.catch(()=>{}); // rejected play stays silent: NO TTS fallback ever
-      return;
-    }catch(e){}
+  if(id&&typeof Audio!=='undefined'){
+    // lazy glob: resolve only this line's mp3; re-check dialogue is still
+    // on screen when it arrives, failures stay silent, game continues
+    resolveAssetUrl(DUB_FILES['./assets/dub/'+id+'.mp3']).then(url=>{
+      if(!url||token!==dubToken||!dubOn||muted||!dialogueVisible())return;
+      try{ const a=new Audio(url); a.volume=1; a.loop=false; dubAudio=a;
+        a.onended=()=>{ if(dubAudio===a)dubAudio=null; };
+        const pr=a.play();
+        if(pr&&pr.catch)pr.catch(()=>{}); // rejected play stays silent: NO TTS fallback ever
+      }catch(e){}
+    });
+    return;
   }
   // no dub file = silence; speechSynthesis fallback removed (vocal artifact in gameplay)
 }
@@ -1624,6 +1668,8 @@ function render(){
   for(let i=sprIdx;i<sprPool.length;i++)sprPool[i].mesh.visible=false;
   for(const kind in charPools)for(let i=charIdxByKind[kind]||0;i<charPools[kind].length;i++)charPools[kind][i].mesh.visible=false;
   for(const kind in runPools)for(let i=charIdxByKind[kind]||0;i<runPools[kind].length;i++)runPools[kind][i].mesh.visible=false;
+  for(const kind in armedRunPools)for(let i=charIdxByKind[kind]||0;i<armedRunPools[kind].length;i++)armedRunPools[kind][i].mesh.visible=false;
+  for(const kind in armedPools)for(let i=charIdxByKind[kind]||0;i<armedPools[kind].length;i++)armedPools[kind][i].mesh.visible=false;
   
   for(const name in propPools)for(let i=propIdx[name]||0;i<propPools[name].length;i++)propPools[name][i].mesh.visible=false;
   for(let i=shadowSprIdx;i<shadowSprites.length;i++)shadowSprites[i].visible=false;
@@ -1706,7 +1752,38 @@ requestAnimationFrame(loop);
 window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,MUSIC_TRACKS,MUSIC_BOSS,desiredMusicKey,updateMusic,togglePause,setPaused,showMsg,
   get muted(){return muted}, get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
+  bootState:()=>({started:lazyStats.started,loaded:lazyStats.loaded,failed:lazyStats.failed,essentialDone}),
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
+// ---------- boot: preload ONLY stage-1 essentials, with real progress ----------
+// Everything else (later stages/bosses/weapons, all dub, all music) loads
+// lazily on first use. Loading screen hides when essentials land, when they
+// fail (placeholder art, game still runs), or after a 12s slow-network cap.
+let essentialDone=false;
+{
+  const cssImg=src=>new Promise(res=>{
+    if(!src||typeof Image==='undefined')return res(false);
+    const img=new Image(); img.onload=()=>res(true); img.onerror=()=>res(false); img.src=src;
+  });
+  const jobs=[
+    ()=>bgLazy[0].ensure(),
+    ()=>cssImg(keyArt), ()=>cssImg(portKai), ()=>cssImg(portVex), ()=>cssImg(portSpike),
+    ...['kai','vex','spike','cobra','gorate'].flatMap(k=>[
+      ()=>sheetTex[k].ensure(), ()=>runTex[k].ensure(), ()=>armedRunTex[k].ensure(),
+      ...(armedTex[k]?[()=>armedTex[k].ensure()]:[])]),
+    ...['barrel','cone','trashcan','crate','box','bat','wrench','chain'].map(n=>()=>propTex[n].ensure()),
+  ];
+  let done=0;
+  bootProgress(25,'MEMUAT STAGE 1… 0/'+jobs.length);
+  const all=Promise.all(jobs.map(j=>Promise.resolve().then(j).catch(()=>false).then(ok=>{
+    done++; bootProgress(25+Math.round(done/jobs.length*70),'MEMUAT STAGE 1… '+done+'/'+jobs.length);
+    return ok;
+  })));
+  const cap=new Promise(res=>setTimeout(()=>res('timeout'),12000));
+  Promise.race([all,cap]).then(()=>{
+    essentialDone=true;
+    try{ if(typeof window!=='undefined'&&window.__bootReady)window.__bootReady(); }catch(e){}
+  });
+}
 // playtest params: ?play=1&stage=0&boss=1&debug=1
 {
   const q=new URLSearchParams(location.search);
