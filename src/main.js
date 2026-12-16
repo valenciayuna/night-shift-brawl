@@ -511,12 +511,15 @@ for(let i=0;i<24;i++){
   shadowSprites.push(mesh);
 }
 let shadowSprIdx=0;
-function drawShadow(x,y,w=46){
+function drawShadow(x,y,w=46,dy=-2){
   if(shadowSprIdx>=shadowSprites.length)return;
   const m=shadowSprites[shadowSprIdx++];
-  m.visible=true; m.scale.set(w/46,1,1);
-  m.position.set(x-G.camX,y-2,-1);
+  m.visible=true; m.scale.set(w/46,.72,1); // flat contact ellipse on the floor
+  m.position.set(x-G.camX,y+dy,-1);
 }
+// actor feet sit at y-9 (sprite centre y+h/2-9); floor props must share
+// that exact base line or they float above the lane / stick to the parapet
+const FLOOR_BASE_DY=-9;
 // grip point in texture space (fraction of w/h from centre, x right, y up):
 // bat/wrench art has handle on the RIGHT, barrel/head on the left;
 // pipe/katana/crowbar grip is the LEFT end; chain/bottle grip near the top.
@@ -982,7 +985,7 @@ function hurtPlayer(dmg,fromX){
     else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,32,62),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
+function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,30,54),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
 function nearestDrop(){
   let best=null,bd=1e9;
   for(const d of drops){ if(d.z>=8)continue;
@@ -1047,8 +1050,8 @@ function playerAttack(kind){
       b.hp-=dmg; hitAny=true; addParticles(b.x,b.y,8);
       if(b.hp<=0){ b.dead=true; G.score+=150; addParticles(b.x,b.y,22); SFX.heavy();
         const roll=Math.random();
-        if(roll<.4) drops.push({type:'food',x:b.x,y:b.y,t:25,z:0,vz:0,vx:0});
-        else if(roll<.55) drops.push({type:'medkit',x:b.x,y:b.y,t:25,z:0,vz:0,vx:0});
+        if(roll<.4) drops.push({type:'food',x:b.x,y:clamp(b.y,30,54),t:25,z:0,vz:0,vx:0});
+        else if(roll<.55) drops.push({type:'medkit',x:b.x,y:clamp(b.y,30,54),t:25,z:0,vz:0,vx:0});
         else dropWeapon(DROP_WEAPONS[Math.floor(Math.random()*DROP_WEAPONS.length)],b.x,b.y); }
     }
   }
@@ -1186,6 +1189,15 @@ function updateEnemy(e,dt){
   if(e.type==='cutter'&&adx>120&&e.atkCd<=0){ addSpark(e.x,e.y,30); e.x=player.x-e.face*46; e.y=player.y; addSpark(e.x,e.y,30); e.atkCd=1.4; }
   // warden phase2 shoulder rush / landlord approach
   const speed=d.speed*(d.boss&&e.phase>=2?1.45:1)*(e.type==='cobra'&&adx<130?1.7:1);
+  // steering: never run in place against a drum/prop — shift lane around it
+  for(const b of barrels){
+    if(b.dead)continue;
+    const ahead=(b.x-e.x)*Math.sign(tx-e.x||1);
+    if(ahead>-6&&ahead<56&&Math.abs(b.y-e.y)<20){
+      const side=e.y>=b.y?1:-1; // stable side: clamp handles lane edges, never flip-flop
+      ty=clamp(b.y+side*24,LANE_MIN,LANE_MAX);
+    }
+  }
   const dist=Math.hypot(tx-e.x,(ty-e.y)*1.8);
   const arrive=clamp(dist/70,.25,1); // slow into their slot
   const wantX=(Math.abs(tx-e.x)>3?clamp(tx-e.x,-1,1):0)*speed*arrive;
@@ -1412,11 +1424,11 @@ function render(){
   for(const kind in armedRunPools)for(const sp of armedRunPools[kind])sp.mesh.visible=false;
   for(const name in propPools)for(const sp of propPools[name])sp.mesh.visible=false;
   for(const m of shadowSprites)m.visible=false; kaiWeaponIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
-  for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34); drawPropSprite(b.kind||'barrel',b.x,b.y,0); } }
+  for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34,FLOOR_BASE_DY); drawPropSprite(b.kind||'barrel',b.x,b.y,FLOOR_BASE_DY+2); } }
   for(const d of drops){
-    drawShadow(d.x,d.y,Math.max(18,(PROP_H[d.type]||20)*.85)); // contact shadow on the floor lane
+    drawShadow(d.x,d.y,Math.max(18,(PROP_H[d.type]||20)*.85),FLOOR_BASE_DY); // shadow exactly under the prop base
     const blink=d.t<3?(Math.floor(G.time*7)%2===0?.3:1):1; // warn before despawn
-    drawPropSprite(d.type,d.x,d.y,0,1,false,1,0,false,blink);
+    drawPropSprite(d.type,d.x,d.y,FLOOR_BASE_DY+2,1,false,1,0,false,blink); // base on feet line y-9, never waist/parapet
   }
   const actors=[...enemies].sort((a,b)=>a.y-b.y);
   let playerDrawn=false;
@@ -1511,7 +1523,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
+window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};

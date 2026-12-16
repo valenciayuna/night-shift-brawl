@@ -265,7 +265,7 @@ assert(game.drops[0]&&game.drops[0].z===0,'drop stays z=0 on floor lane after 0.
 // v52: armed-run sheets real counts, drops front floor lane
 assert(game.ARMED_RUN_FRAMES.spike===11&&game.ARMED_RUN_FRAMES.vex===10&&game.ARMED_RUN_FRAMES.kai===8,'armed-run frame counts spike11 vex10 kai8');
 game.drops.length=0; game.dropWeapon('bat',game.player.x+30,28);
-assert(game.drops[0].y>=32&&game.drops[0].y<=62,'drop lands on floor surface lane y='+game.drops[0].y);
+assert(game.drops[0].y>=30&&game.drops[0].y<=54,'drop lands on floor surface lane y='+game.drops[0].y);
 game.player.y=70; assert(game.nearestDrop()===null,'no pickup prompt when lane far');
 // v53: identity-matched base sheets, 1024x1024 4x4 for every character
 for(const c of ['kai','spike','cobra','gorate','bruno','vex','warden','cutter','landlord']){
@@ -287,4 +287,19 @@ game.drops.length=0; game.dropWeapon('bat',game.player.x+30,200);
 assert(game.drops[0].y<=62&&game.drops[0].z===0,'waist drop forced to floor lane y='+game.drops[0].y);
 { const e=game.enemies[0]; e.dead=false; e.state='recover'; e.t=5; e.x=game.player.x-60; e.face=-1; frames(3);
   assert(e.face===1,'idle/recover enemy faces hero'); }
+// v55: drops on feet line, back lane below parapet, enemy steers around drum
+assert(game.FLOOR_BASE_DY===-9,'drop base on actor feet line y-9');
+game.drops.length=0; game.dropWeapon('bottle',game.player.x+30,200);
+assert(game.drops[0].y<=54&&game.drops[0].z===0,'back-lane drop clamped below parapet y='+game.drops[0].y);
+game.drops.length=0; game.dropWeapon('food',game.player.x+30,-50);
+assert(game.drops[0].y>=30,'front-lane drop clamped on floor y='+game.drops[0].y);
+{ game.startGame(); frames(5); game.skipDialogue();
+  const e=game.enemies[0]; for(const o of game.enemies)if(o!==e)o.dead=true;
+  const b=game.barrels[0]; b.dead=false;
+  game.player.x=b.x+110; game.player.y=b.y; game.player.hp=game.player.maxHp;
+  e.dead=false; e.state='chase'; e.hp=999; e.maxHp=999; e.x=b.x-55; e.y=b.y; e.z=0; e.mvx=0; e.mvy=0; e.atkCd=99; e['tok'+'en']=false;
+  let maxLaneShift=0;
+  for(let i=0;i<300;i++){ frames(1); if(Math.abs(e.x-b.x)<60)maxLaneShift=Math.max(maxLaneShift,Math.abs(e.y-b.y)); }
+  assert(maxLaneShift>=14,'enemy shifts lane around drum shift='+maxLaneShift.toFixed(1)+' ex='+e.x.toFixed(0)+' ey='+e.y.toFixed(0)+' st='+e.state+' mode='+game.G.mode+' dlg='+game.dialogueActive());
+  assert(e.x>b.x+30,'enemy not stuck running in place on drum x='+e.x.toFixed(0)+' barrel='+b.x); }
 console.log('ALL SIM TESTS PASSED');
