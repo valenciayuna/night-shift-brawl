@@ -160,3 +160,6 @@ body.touch:not(.playing) #pause-btn{display:none}
 .plate.right.compact{width:auto!important;background:rgba(10,10,18,.82)!important}
 .plate.right.compact .plate-body{width:auto}
 #pickup-prompt{bottom:auto;transform:translate(-50%,-100%)}
+
+.plate.right.compact #score-sep{display:none}
+#message{transition:opacity .15s}

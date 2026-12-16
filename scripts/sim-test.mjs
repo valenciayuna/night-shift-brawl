@@ -348,4 +348,13 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
   const pp=sandbox.document.getElementById('pickup-prompt');
   assert(pp.style.display==='block'&&pp.style.left&&pp.style.top,'pickup prompt positioned near weapon left='+pp.style.left+' top='+pp.style.top);
 }
+{ // v59: banner capped 1.2s and ticks during dialogue, ring on feet line
+  game.startGame(); frames(3);
+  game.showMsg('TONGKAT!',5);
+  assert(game.G.msgT<=1.2,'banner capped 1.2s msgT='+game.G.msgT);
+  const m0=game.G.msgT; frames(30);
+  assert(game.G.msgT<m0,'banner ticks during dialogue');
+  game.skipDialogue(); frames(3);
+  assert(Math.abs(game.heroMarkerPos.ringY-(game.player.y+game.FLOOR_BASE_DY))<.01,'hero ring on feet line');
+}
 console.log('ALL SIM TESTS PASSED');

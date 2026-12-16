@@ -401,7 +401,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const ws=(pose==='windup'||pose==='swing')?1.3:1; // baked windup weapon reads as mini club: stretch to run/idle length
     spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?7:0);
+    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?25:0);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
@@ -455,7 +455,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300),h*1.07*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
-    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?7:0);
+    spr.mesh.renderOrder=10+Math.round(80-y)+(hero?25:0);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
@@ -469,7 +469,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
   spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
-  spr.mesh.renderOrder=10+Math.round(80-y)+(hero?7:0);
+  spr.mesh.renderOrder=10+Math.round(80-y)+(hero?25:0);
   if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
 }
 // grounded prop sprites (AI-generated, alpha)
@@ -767,9 +767,9 @@ const LANE_MIN=26,LANE_MAX=52; // floor only: feet y-9<=43, ring y-2<=50, below 
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
 const shadowPool=[]; for(let i=0;i<20;i++){ const s=makeSprite(34,42); setFrame(s,'shadow'); shadowPool.push(s); }
 
-function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=Math.min(dur,1.25); }
+function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=Math.min(dur,1.2); }
 function addSpark(x,y,z=26){ sparks.push({x,y,z,t:.12}); }
-function addParticles(x,y,n=8,col=null){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(8,34),vx:rand(-80,80),vy:rand(-16,16),vz:rand(20,110),t:rand(.25,.55),col}); }
+function addParticles(x,y,n=8,col=null){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(14,32),vx:rand(-45,45),vy:rand(-8,8),vz:rand(0,42),t:rand(.15,.32),col}); }
 function findSpawnSpot(x,y){
   // never spawn stacked on another enemy or inside a barrel/prop;
   // try lane shifts before X shifts so wave X-stagger survives
@@ -957,15 +957,15 @@ function hurtEnemy(e,dmg,knock,opts={}){
   G.hits++; G.hitsT=2.2; G.meter=clamp(G.meter+(opts.heavyHit?7:4),0,100);
   const heavy=TYPES[e.type].heavy;
   if(e.hp<=0){
-    e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*player.face; e.vz=opts.launch?150:70;
+    e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*player.face; e.vz=opts.launch?85:40;
     G.score+=TYPES[e.type].score; G.lastGain=TYPES[e.type].score; SFX.down();
-    if(e.hasWeapon&&e.weapon) dropWeapon(e.weapon,e.x,e.y);
+    if(e.hasWeapon&&e.weapon){ dropWeapon(e.weapon,e.x,e.y); e.hasWeapon=false; }
     G.hitStop=Math.max(G.hitStop,.09); G.shake=Math.min(1,G.shake+.45);
     return;
   }
   if(opts.stunned) e.stunned=Math.max(e.stunned,opts.stunned);
   if(!heavy||opts.forceDown){
-    if(opts.launch||dmg>=16){ e.state='down'; e.downT=.85; e.vx=knock*player.face; e.vz=opts.launch?170:90; e.token=false;
+    if(opts.launch||dmg>=16){ e.state='down'; e.downT=.85; e.vx=knock*player.face; e.vz=opts.launch?95:50; e.token=false;
       if(e.hasWeapon&&e.weapon&&Math.random()<.8){ dropWeapon(e.weapon,e.x,e.y); e.hasWeapon=false; } }
     else { e.state='hurt'; e.t=.28; e.vx=knock*.45*player.face; }
   } else { e.state='hurt'; e.t=.16; e.vx=knock*.12*player.face; }
@@ -1018,7 +1018,7 @@ function playerAttack(kind){
   }
   if(player.grabbed){
     const g=player.grabbed; player.grabbed=null;
-    g.state='down'; g.downT=1; g.vx=player.face*230; g.vz=190; g.thrown=true;
+    g.state='down'; g.downT=1; g.vx=player.face*230; g.vz=110; g.thrown=true;
     hurtEnemy(g,Math.max(1,Math.round(14*HEROES[player.kind].dmgMul)),200,{forceDown:true,launch:true,heavyHit:true});
     player.state='throw'; player.t=.3; player.atkCd=.38; return;
   }
@@ -1141,7 +1141,7 @@ function updateEnemy(e,dt){
   e.flash-=dt; e.atkCd-=dt; e.t-=dt;
   // walkT advances only while actually moving (below), so the stride
   // phase never jumps when an enemy resumes from idle/windup/hurt
-  if(e.z>0||e.vz>0){ e.z+=e.vz*dt; e.vz-=720*dt; if(e.z<=0){e.z=0;e.vz=0;} }
+  if(e.z>0||e.vz>0){ e.z+=e.vz*dt; e.vz-=980*dt; if(e.z<=0){e.z=0;e.vz=0;} }
   if(e.thrown&&e.state==='down'){
     for(const o of enemies){ if(o!==e&&!o.dead&&Math.abs(o.x-e.x)<24&&Math.abs(o.y-e.y)<14){
       hurtEnemy(o,12,160,{forceDown:true,launch:true,heavyHit:true}); } }
@@ -1369,7 +1369,7 @@ let sprIdx=0, shadowIdx=0;
 function drawActor(kind,x,y,z,face,pose,scale,flash,blink,walkT=0,weapon=null,atkT=0,hero=false){
   const sx=x-G.camX, sy=y+z;
   if(sx<-50||sx>W+50)return;
-  drawShadow(x,y,hero?52:44);
+  drawShadow(x,y,hero?40:36,FLOOR_BASE_DY);
   drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT,weapon,atkT,hero);
 }
 // hero marker: gold triangle bobbing over the head + gold ground ring, so the
@@ -1389,7 +1389,7 @@ function markerMesh(cv,w,h,order){
   mesh.visible=false; mesh.renderOrder=order; scene.add(mesh); return mesh;
 }
 const heroMarker=markerMesh(markerCv,9,9,200);
-const heroRing=markerMesh(ringCv,52,13,9);
+const heroRing=markerMesh(ringCv,38,10,9);
 // swing arc trail: coloured per weapon, wrench arc deliberately smaller
 const trailCv=document.createElement('canvas'); trailCv.width=128; trailCv.height=128;
 { const c=trailCv.getContext('2d');
@@ -1424,8 +1424,8 @@ function drawHero(){
     heroMarker.visible=true;
     heroMarker.position.set(cx,headY-2+bobY,3);
     heroRing.visible=true;
-    heroRing.position.set(cx,player.y-2,-1);
-    heroMarkerPos={x:cx,y:headY-2+bobY,ringX:cx,ringY:player.y-2};
+    heroRing.position.set(cx,player.y+FLOOR_BASE_DY,-1);
+    heroMarkerPos={x:cx,y:headY-2+bobY,ringX:cx,ringY:player.y+FLOOR_BASE_DY};
   } else { heroMarker.visible=false; heroRing.visible=false; }
   if(G.mode==='play'&&player.weapon&&player.state==='swing'&&player.t>0){
     const pr=clamp((0.32-player.t)/0.32,0,1);
@@ -1461,7 +1461,7 @@ function render(){
   const actors=[...enemies].sort((a,b)=>a.y-b.y);
   let playerDrawn=false;
   for(const e of actors){
-    if(!playerDrawn&&player.y-10<=e.y){ drawHero(); playerDrawn=true; } // hero wins same/slightly-front lane
+    if(!playerDrawn&&player.y-16<=e.y){ drawHero(); playerDrawn=true; } // hero wins same/slightly-front lane
     drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     // NO weapon overlay while running: armed-run sheet carries it.
     if(e.hasWeapon&&e.state!=='down'&&!poseFor(e).startsWith('walk')&&!armedPools[e.kind]){
@@ -1472,7 +1472,9 @@ function render(){
   }
   if(!playerDrawn) drawHero();
   
-  if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
+  if(player.weapon&&(playerPose()==='hurt'||playerPose()==='down'))
+    drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+14,player.face,true,1,-.5*player.face,true);
+  else if(player.weapon&&!(player.weapon in WEAPON_ROW)&&playerPose()!=='swing'&&!playerPose().startsWith('walk'))
     drawPropSprite(player.weapon,player.x+(player.weapon==='crate'?0:player.face*19),player.y,player.z+(player.weapon==='crate'?52:['brick','soda','bottle'].includes(player.weapon)?30:34),player.face,true,1,(playerPose()==='swing'?.55:player.weapon==='bottle'?-.15:-.75)*player.face,player.weapon!=='crate');
   for(const pr of projectiles) drawPropSprite(pr.type,pr.x,pr.y,pr.z,Math.sign(pr.vx));
   for(const s of sparks) drawProp('spark',s.x,s.y,s.z,.24);
@@ -1520,7 +1522,7 @@ function updateHud(){
     const ep=$('e-portrait'); if(ep&&ep.dataset&&ep.dataset.kind!==near.type)setPortrait(ep,near.type); }
   else { $('enemy-name').textContent=''; $('ehp').style.width='0%'; }
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
-  if(G.msgT>0&&!dialogueActive()){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
+  if(G.msgT>0){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
     $('debug').style.display='block';
     $('debug').textContent=`FPS ${G.fps.toFixed(0)}  JS ${G.jsMs.toFixed(2)}ms  DRAW ${renderer.info.render.calls}\nFIRST FRAME ${G.firstFrameMs.toFixed(0)}ms  STAGE ${G.stage+1} WAVE ${G.wave+1} MUSUH ${enemies.filter(e=>!e.dead).length}`;
@@ -1557,7 +1559,7 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,
+window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,playerAttack,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,togglePause,setPaused,showMsg,
   get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
