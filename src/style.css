@@ -87,3 +87,10 @@ body.touch #hint{display:none}
 .portrait{flex:0 0 auto}
 #meter{display:none}
 .plate{background:rgba(10,10,18,.82)!important}
+
+#dialogue{position:absolute;left:4%;right:4%;bottom:5%;z-index:20;display:none;gap:12px;
+ background:rgba(8,10,24,.92);border:3px solid #d8a43c;border-radius:8px;padding:12px;pointer-events:auto;cursor:pointer}
+#dlg-portrait{width:84px;height:84px;flex:0 0 84px;background-size:cover;background-position:center top;border:2px solid #e8e0d0}
+#dlg-name{color:#d8a43c;font-weight:900;letter-spacing:.1em}
+#dlg-text{color:#f2ead8;font-size:1.05em;margin:.3em 0}
+#dlg-next{text-align:right;color:#9fb4d8;font-size:.8em}

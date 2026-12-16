@@ -696,6 +696,34 @@ function spawnBoss(){
   $('boss-card').style.display='flex'; G.bossCardT=2; SFX.boss();
   $('boss-bar-wrap').style.display='block'; $('boss-name').textContent=TYPES[st.boss].name;
 }
+const STORY=[
+ [['kai','KAI','Balikin tas itu! Nasi gorengnya masih punya harga diri.'],['spike','SPIKE','Bos kami bilang isinya upeti malam.'],['kai','KAI','Bosmu perlu belajar baca label bekal.']],
+ [['kai','KAI','Kalian menghadang kurir demi sekotak makan malam?'],['cobra','COBRA','Kami dibayar per pukulan. Makanannya bonus.'],['kai','KAI','Oke. Bonusnya kalian bungkus sendiri.']],
+ [['warden','WARDEN','Aku cuma menyimpan barang sitaan. Jangan pukul orang lembur.'],['kai','KAI','Aku juga lembur. Bedanya, aku dibayar pakai tip.'],['warden','WARDEN','Kalau begitu tip ini: awas, Kai!']],
+ [['kai','KAI','Mereka kabur naik kereta terakhir. Tentu saja.'],['cutter','CUTTER','Tiket atau alasan, kurir?'],['kai','KAI','Alasanku: bekal ini hampir jadi sarapan.']],
+ [['landlord','THE LANDLORD','Kau mengejar satu tas sampai ke dojo. Memalukan.'],['kai','KAI','Ada telur setengah matang di dalamnya. Ini soal kehormatan.'],['landlord','THE LANDLORD','Mari selesaikan sebelum telurnya matang.']]];
+let dlgLines=[],dlgIdx=0;
+function showDialogue(idx){
+  dlgLines=STORY[idx]||[]; dlgIdx=0;
+  if(!dlgLines.length)return;
+  renderDialogue();
+}
+function renderDialogue(){
+  const [kind,name,text]=dlgLines[dlgIdx];
+  const d=$('dialogue'); if(!d)return;
+  d.style.display='flex';
+  $('dlg-portrait').style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
+  $('dlg-name').textContent=name; $('dlg-text').textContent=text;
+}
+function advanceDialogue(){
+  if(dlgIdx>=dlgLines.length)return;
+  dlgIdx++;
+  if(dlgIdx>=dlgLines.length){ $('dialogue').style.display='none'; }
+  else renderDialogue();
+}
+addEventListener('keydown',e=>{ if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space'))advanceDialogue(); });
+{ const _dlg=typeof document!=='undefined'&&document.getElementById('dialogue');
+  if(_dlg&&_dlg.addEventListener)_dlg.addEventListener('click',advanceDialogue); }
 function startStage(idx){
   const st=STAGES[idx];
   G.stage=idx; G.wave=-1; G.camX=0; G.gateX=320; G.timer=99; G.bossSpawned=false; G.goArrow=false;
@@ -709,6 +737,7 @@ function startStage(idx){
   $('wave-label').textContent=st.name;
   showMsg(st.name,1.8);
   spawnWave();
+  showDialogue(idx);
 }
 function startGame(){
   G.score=0; G.lives=3; G.meter=0; G.hits=0; G.mode='play';
