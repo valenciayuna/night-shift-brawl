@@ -115,7 +115,7 @@ assert(game.heroMarkerPos.y-(game.player.y+game.player.z)>52&&game.heroMarkerPos
 game.player.z=0;
 // i-frames: translucent, never invisible
 game.player.iframes=1; frames(2);
-assert(game.heroOpacity===.45,'i-frame hero opacity 0.45 (not invisible)');
+assert(game.heroOpacity===.65,'i-frame hero opacity 0.65 (solid, not washed out)');
 game.player.iframes=0; frames(2);
 assert(game.heroOpacity===1,'hero opacity back to 1 after i-frames');
 // acceleration is felt, not snap: 1 frame of input is well below full speed
@@ -366,5 +366,27 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
   const visShadows=game.shadowSprites.filter(m=>m.visible).length;
   assert(visShadows>=2,'actor shadows drawn vis='+visShadows);
   assert(game.shadowSprites.length>=48,'shadow pool cannot exhaust n='+game.shadowSprites.length);
+}
+{ // v61: single top boss banner, no WAVE double, timer paused dialog+boss intro
+  const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert(/#boss-card\{inset:auto 0 auto 0;top:16%/.test(css),'boss banner is top strip, not full-screen torso card');
+  game.startGame(); frames(3);
+  assert(game.dialogueActive(),'v61 dialogue opens');
+  const dt0=game.G.timer; frames(60);
+  assert(game.G.timer===dt0,'timer paused during dialogue v61');
+  game.skipDialogue(); frames(3);
+  game.showMsg('WAVE 1',1.1);
+  game.spawnBoss();
+  assert(game.G.msgT===0&&sandbox.document.getElementById('message').style.opacity===0,
+    'boss spawn clears WAVE banner (single boss banner)');
+  assert(sandbox.document.getElementById('boss-card').style.display==='flex','boss banner shown');
+  game.player.iframes=999;
+  const bt0=game.G.timer;
+  frames(30); // boss card phase
+  assert(game.G.timer===bt0,'timer paused during boss card intro t='+game.G.timer);
+  frames(90); // card gone, bossintro state still running
+  assert(game.G.timer===bt0,'timer paused during bossintro state t='+game.G.timer+' boss='+(game.enemies.find(e=>!e.dead)?.state));
+  frames(150); // intro over, fight live
+  assert(game.G.timer<bt0,'timer runs again after boss intro t='+game.G.timer.toFixed(1));
 }
 console.log('ALL SIM TESTS PASSED');

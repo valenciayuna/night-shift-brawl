@@ -163,3 +163,9 @@ body.touch:not(.playing) #pause-btn{display:none}
 
 .plate.right.compact #score-sep{display:none}
 #message{transition:opacity .15s}
+
+/* v61: boss banner is a top strip only, never a full-screen card over the torso */
+#boss-card{inset:auto 0 auto 0;top:16%;background:linear-gradient(90deg,transparent,rgba(10,10,16,.62) 22%,rgba(10,10,16,.62) 78%,transparent);
+ padding:.35em 0 .45em;justify-content:flex-start;pointer-events:none;z-index:9}
+#boss-card-sub{font-size:.8em}
+#boss-card-name{font-size:2.6em;line-height:1}

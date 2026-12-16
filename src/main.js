@@ -396,7 +396,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const frame=pose==='hurt'?1:pose.startsWith('idle')?0:pose.startsWith('walk')?1:pose==='windup'?2:3;
     spr.tex.offset.set(frame*.25+.001,.004);
     const h=CHAR_H[kind]||64;
-    spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
+    spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     const bob=pose.startsWith('idle')?Math.sin(G.time*6+walkT)*1.4:0;
     const ws=(pose==='windup'||pose==='swing')?1.3:1; // baked windup weapon reads as mini club: stretch to run/idle length
     spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(1.18-y/300),1);
@@ -419,7 +419,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const row=(kind==='vex'&&weapon==='crate')?1:WEAPON_ROW[weapon];
     spr.tex.offset.set(frame*.25+.001,1-(row+1)*.25+.001); spr.tex.needsUpdate=true;
     const h=CHAR_H[kind];
-    spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
+    spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     const arc=pose==='swing'?Math.sin(pr*Math.PI):0;
     const rot=pose!=='swing'?0:face*({arc:-.22*arc,diag:-.34*pr,whirl:Math.sin(pr*Math.PI*2)*.18,chop:.3*Math.sin(pr*Math.PI),smash:.26*arc,throw:-.12*arc}[STYLE]||0);
     const ox=pose==='swing'?face*({arc:5*arc,diag:7*pr,whirl:2*arc,chop:1,smash:3*arc,throw:4*pr}[STYLE]||0):0;
@@ -452,7 +452,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     // body bob synced to the stride so the run reads as weight shifting,
     // not a cutout gliding; the held-weapon prop uses the same phase
     const bob=Math.abs(Math.sin(walkT*4.5))*1.6;
-    spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
+    spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300),h*1.07*(1.18-y/300),1);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
@@ -466,7 +466,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   const cell=poseCell(pose);
   spr.tex.offset.set((cell%4)*.25+.001, 1-(Math.floor(cell/4)+1)*.25+.001);
   const h=CHAR_H[kind]||64, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
-  spr.mesh.visible=true; spr.mat.opacity=blink?.45:1; if(hero)lastHeroOpacity=spr.mat.opacity;
+  spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
   spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
   spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
@@ -808,6 +808,7 @@ function spawnWave(){
 }
 function spawnBoss(){
   G.timer=99; G.lastClear=G.time;
+  G.msgT=0; $('message').style.opacity=0; // boss banner only: no WAVE/stage banner doubled over it
   const st=STAGES[G.stage];
   G.bossSpawned=true; G.gateX=st.length-60;
   const b=spawnEnemy(st.boss, Math.min(player.x+150,G.camX+255,st.length-70), 46);
@@ -1310,8 +1311,9 @@ function updateWorld(dt){
   if(G.bossCardT>0){ G.bossCardT-=dt; if(G.bossCardT<=0)$('boss-card').style.display='none'; return; }
   if(G.hitStop>0){ G.hitStop-=dt; return; }
   const anyAlive=enemies.some(e=>!e.dead);
-  if(anyAlive)G.timer-=dt; // timer pauses between waves (GO phase)
-  if(G.timer<=0&&anyAlive){ G.timer=99;
+  const bossIntro=G.bossCardT>0||enemies.some(e=>!e.dead&&e.state==='bossintro');
+  if(anyAlive&&!bossIntro)G.timer-=dt; // timer pauses GO phase + boss intro (dialogue returns above)
+  if(G.timer<=0&&anyAlive&&!bossIntro){ G.timer=99;
     const waveJustCleared=!enemies.some(e=>!e.dead)||G.time-(G.lastClear||-99)<3;
     if(!waveJustCleared){ player.iframes=0; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS! -12 HP',1.25); } }
   updatePlayer(dt);
