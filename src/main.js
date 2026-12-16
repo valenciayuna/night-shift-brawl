@@ -661,17 +661,23 @@ function setStageBg(kind){
 
 // ---------- audio (tiny synth, no assets) ----------
 let audioCtx=null, muted=false;
-function beep(freq,dur=.07,type='square',vol=.05,slide=0){
+function bassTone(freq,vol=.09){
   if(muted) return;
   try{
     audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
-    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
-    o.type=type; o.frequency.value=freq;
-    if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),audioCtx.currentTime+dur);
-    g.gain.setValueAtTime(vol,audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
-    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain(), t=audioCtx.currentTime;
+    o.type='sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,t);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.13);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+.14);
   }catch(e){}
+}
+// one-shot noise percussion ONLY for SFX: no pitched two-note legato anywhere,
+// two-note contours (pickup/boss/clear) kept being heard as a voice saying words.
+function perc(dur=.05,vol=.05,hi=true){
+  if(muted)return;
+  try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
+  noiseHit(dur,vol,hi);
 }
 // per-stage synth themes: low triangle bass + noise drums ONLY. No melody/pluck/arp:
 // any pitched line in the vocal register kept being heard (ASR) as a voice saying words.
@@ -700,7 +706,7 @@ function musicTick(){
   const key=(boss?'boss':G.stage)+''; 
   if(key!==musicThemeKey){ musicThemeKey=key; musicStep=0; restartMusicTimer(th.step); }
   const i=musicStep%16, duck=(typeof dialogueActive==='function'&&dialogueActive())?.12:1;
-  if(th.bass[i])beep(th.bass[i],.22,'triangle',.11*duck);
+  if(th.bass[i])bassTone(th.bass[i],.09*duck);
   if(i%4===0)noiseHit(.09,.05*duck,false);          // kick thump
   if(i%4===2)noiseHit(.05,.035*duck,false);         // snare-ish
   if(i%2===1)noiseHit(.03,.012*duck,true);          // hat
@@ -712,11 +718,11 @@ function restartMusicTimer(step){
 }
 restartMusicTimer(178);
 const SFX={
-  punch:()=>beep(180,.06,'square',.06,-90), heavy:()=>beep(90,.14,'sawtooth',.09,-50),
-  hurt:()=>beep(320,.09,'square',.05,-160), pickup:()=>{beep(660,.06,'square',.05);setTimeout(()=>beep(990,.08,'square',.05),60);},
-  down:()=>beep(70,.22,'triangle',.1,-30), jump:()=>beep(300,.1,'square',.03,260),
-  boss:()=>{beep(98,.4,'sawtooth',.09);setTimeout(()=>beep(147,.4,'sawtooth',.09),220);},
-  clear:()=>{[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.14,'square',.06),i*110));}
+  punch:()=>perc(.05,.07,false), heavy:()=>perc(.14,.11,false),
+  hurt:()=>perc(.07,.06,true), pickup:()=>perc(.06,.06,true),
+  down:()=>perc(.18,.1,false), jump:()=>perc(.05,.03,true),
+  boss:()=>perc(.3,.12,false),
+  clear:()=>perc(.2,.08,true)
 };
 
 // ---------- input ----------
@@ -907,7 +913,8 @@ function playDub(line){
   const [, , ,en,,id]=line;
   const url=id&&DUB_FILES['./assets/dub/'+id+'.mp3'];
   if(url&&typeof Audio!=='undefined'){
-    try{ const a=new Audio(url); a.volume=1; dubAudio=a;
+    try{ const a=new Audio(url); a.volume=1; a.loop=false; dubAudio=a;
+      a.onended=()=>{ if(dubAudio===a)dubAudio=null; };
       const pr=a.play();
       if(pr&&pr.catch)pr.catch(()=>{}); // rejected play stays silent: NO TTS fallback ever
       return;
@@ -1013,7 +1020,7 @@ function selectHero(kind){
   if(fv)fv.style.backgroundImage=`url(${portVex})`;
   for(const k of Object.keys(HEROES)){
     const card=document.getElementById('hero-'+k);
-    if(card&&card.addEventListener)card.addEventListener('click',e=>{ e.stopPropagation(); selectHero(k); beep(660,.06,'square',.05); });
+    if(card&&card.addEventListener)card.addEventListener('click',e=>{ e.stopPropagation(); selectHero(k); perc(.04,.04,true); });
   } }
 function setPaused(v){
   G.paused=!!v&&G.mode==='play';
@@ -1060,7 +1067,7 @@ function gameOver(win){
 function hurtEnemy(e,dmg,knock,opts={}){
   if(e.dead||e.state==='down') return;
   if(!opts.launch&&(e.type==='cobra'||e.type==='gorate')&&e.state==='chase'&&Math.random()<.22){
-    e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); beep(520,.07,'square',.08,-220); showMsg('DIBLOCK!',.4); return;
+    e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); perc(.05,.06,true); showMsg('DIBLOCK!',.4); return;
   }
   e.hp-=dmg; e.flash=.09; e.token=false; addSpark(e.x-player.face*14,e.y,30); addParticles(e.x-player.face*10,e.y,opts.heavyHit?14:7);
   G.score+=10; G.lastGain=10; // small score every landed hit; KO adds the big type bonus below
@@ -1087,7 +1094,7 @@ function hurtPlayer(dmg,fromX){
   if(player.iframes>0||player.dead||G.mode!=='play') return;
   if(player.state==='block'){ player.hp-=Math.max(1,Math.round(dmg*.15));
     player.x+=(player.x<fromX?-1:1)*7; addSpark(player.x,player.y,30); addParticles(player.x,player.y,6);
-    beep(520,.07,'square',.08,-220);
+    perc(.05,.06,true);
     if(player.hp>0)return; // chip damage can kill: fall through to death below
   } else {
   player.hp-=dmg; player.flash=.1; player.iframes=1.1; player.state='hurt'; player.t=.32;
@@ -1181,7 +1188,7 @@ function playerAttack(kind){
   }
   if(hitAny&&swungWeapon==='bottle')addParticles(player.x+player.face*26,player.y,16,0x3fae5a); // green glass shards
   if(hitAny&&swungWeapon&&player.weapon===swungWeapon){ player.weaponDur--; if(player.weaponDur<=0){ showMsg('SENJATA PATAH!',.8); if(swungWeapon==='bottle')addParticles(player.x+player.face*20,player.y,22,0x7ae08a); player.weapon=null; } }
-  if(!hitAny) beep(500,.04,'square',.018,-220);
+  if(!hitAny) perc(.03,.02,true);
 }
 
 // ---------- update ----------
@@ -1194,14 +1201,14 @@ function updatePlayer(dt){
   const busy=['punch1','punch2','punch3','kick','swing','grab','throw','hurt','dash','special'].includes(p.state)&&p.t>0;
   if((pressed.ShiftLeft||pressed.ShiftRight||pressed.KeyI)&&p.dashCd<=0&&p.state!=='hurt'&&!p.dead){
     p.state='dash'; p.t=.22; p.dashCd=.55; p.iframes=Math.max(p.iframes,.26);
-    p.vx=p.face*320; beep(300,.12,'sawtooth',.05,700); addParticles(p.x,p.y,8);
+    p.vx=p.face*320; perc(.09,.05,false); addParticles(p.x,p.y,8);
   }
   if(p.state==='dash'){ p.x+=p.vx*dt; }
   if((keys.KeyV||keys.KeyO)&&(p.state==='idle'||p.state==='walk'||p.state==='block')&&p.z<=0){ p.state='block'; p.t=.12; }
   if(pressed.KeyB&&G.meter>=100&&p.state!=='hurt'&&!p.dead){
     G.meter=0; p.state='special'; p.t=.45; p.iframes=Math.max(p.iframes,.5);
     G.shake=1; G.hitStop=Math.max(G.hitStop,.06); showMsg('CYCLONE KICK!',.9);
-    beep(180,.4,'sawtooth',.13,900); addParticles(p.x,p.y,26);
+    perc(.25,.12,false); addParticles(p.x,p.y,26);
     for(const e of enemies) if(!e.dead&&Math.abs(e.x-p.x)<64&&Math.abs(e.y-p.y)<26)
       hurtEnemy(e,Math.round(26*HEROES[p.kind].dmgMul),220,{forceDown:true,launch:true,heavyHit:true});
   }
@@ -1244,7 +1251,7 @@ function enemyStrike(e){
   const range=d.range+(e.hasWeapon?10:0);
   if(dx>-10&&dx<range&&Math.abs(player.y-e.y)<15&&player.z<36){
     hurtPlayer(d.dmg+(e.hasWeapon?2:0),e.x);
-  } else beep(420,.04,'square',.015,-180);
+  } else perc(.03,.02,true);
   if(e.type==='landlord'&&e.phase>=2){ // slam shockwave
     G.shake=Math.min(1,G.shake+.7); addSpark(e.x+e.face*34,e.y,6);
     if(Math.abs(player.x-e.x)<64&&Math.abs(player.y-e.y)<20&&player.z<10) hurtPlayer(10,e.x);

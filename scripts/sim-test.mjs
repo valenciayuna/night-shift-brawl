@@ -532,3 +532,15 @@ console.log('ALL SIM TESTS PASSED');
     'v67 WAVE 1 banner shows after dialogue closes');
   console.log('ok - v67 vocal/banner asserts');
 }
+
+// v71: hunt periodic "thank you" — no two-note legato SFX, one Audio element only
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(!main.includes('beep('),'v71 no pitched beep SFX anywhere');
+  assert(!/SFX=\{[^}]*setTimeout/s.test(main),'v71 no two-note timed SFX (pickup/boss/clear)');
+  assert((main.match(/new Audio\(/g)||[]).length===1,'v71 exactly one Audio element (dub)');
+  assert(main.includes('a.loop=false'),'v71 dub never loops');
+  assert(main.includes("o.type='sine'")&&main.includes('t+.13'),'v71 bass is short sine staccato');
+  assert(!main.includes('speechSynthesis.speak'),'v71 no TTS voice in gameplay');
+  console.log('ok - v71 thank-you hunt asserts');
+}
