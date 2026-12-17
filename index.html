@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>NIGHT SHIFT BRAWL</title>
+<style>html,body{background:#07070d;width:100%;height:100%;margin:0;overflow:hidden}#wrap{justify-content:center;align-items:center;width:100%;height:100%;display:flex}#stage{background:#12121c;width:min(100vw,177.78vh);height:min(56.25vw,100vh);position:relative}#boot-loading{z-index:9999;color:#e8e0d0;text-align:center;box-sizing:border-box;background:radial-gradient(#1b1b2e,#07070d 75%);flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:24px;font-family:Courier New,monospace;display:flex;position:fixed;top:0;bottom:0;left:0;right:0}#boot-loading.done{display:none}#boot-title{text-shadow:4px 4px #c03030;font-size:clamp(28px,7vw,54px);font-weight:900;line-height:.95}#boot-status{color:#d8a43c;letter-spacing:.12em;font-weight:900}#boot-bar-wrap{background:#12121c;border:2px solid #e8e0d0;width:min(420px,82vw);height:16px}#boot-bar{background:#d8a43c;width:8%;height:100%;transition:width .25s}#boot-error{color:#ffb0a0;word-break:break-word;max-width:560px;font-weight:700;line-height:1.5;display:none}#boot-retry{cursor:pointer;color:#fff;background:#c03030;border:3px solid #e8e0d0;padding:10px 24px;font:700 16px monospace;display:none}</style>
+<script>
+(function(){
+  var ready=false;
+  function el(id){return document.getElementById(id)}
+  window.__bootProgress=function(pct,msg){
+    var bar=el('boot-bar'),st=el('boot-status');
+    if(bar)bar.style.width=Math.max(4,Math.min(100,pct))+'%';
+    if(st&&msg)st.textContent=msg;
+  };
+  window.__bootReady=function(){
+    ready=true;window.__bootProgress(100,'SIAP');
+    var box=el('boot-loading'); if(box)setTimeout(function(){box.classList.add('done')},120);
+  };
+  window.__bootFail=function(msg){
+    var box=el('boot-loading'),err=el('boot-error'),btn=el('boot-retry'),st=el('boot-status');
+    if(box)box.classList.remove('done');
+    if(st)st.textContent='GAGAL MEMUAT GAME';
+    if(err){err.style.display='block';err.textContent=String(msg||'Error tidak dikenal')+' — cek koneksi lalu coba lagi.'}
+    if(btn)btn.style.display='block';
+  };
+  window.addEventListener('error',function(e){
+    if(!ready)window.__bootFail(e.message||'Script gagal dimuat');
+  });
+  window.addEventListener('unhandledrejection',function(e){
+    if(!ready)window.__bootFail((e.reason&&e.reason.message)||e.reason||'Asset gagal dimuat');
+  });
+  setTimeout(function(){
+    if(ready)return;
+    // slow network: say so and keep waiting with progress — never dump
+    // the player into a black texture-less game (v73 bug)
+    var err=el('boot-error'),btn=el('boot-retry');
+    if(err){err.style.display='block';err.textContent='Jaringan lambat — masih memuat grafis, tunggu sebentar ya. Game mulai setelah grafis turun, bukan layar hitam.'}
+    if(btn)btn.style.display='block';
+  },20000);
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%2312121c%22/><text x=%2250%22 y=%2268%22 font-size=%2260%22 text-anchor=%22middle%22 fill=%22%23d8a43c%22 font-family=%22monospace%22 font-weight=%22bold%22>N</text></svg>" />
+  <script type="module" crossorigin src="./assets/index-DlZ8awGr.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DsYOfR3A.css">
+</head>
+<body>
+<div id="boot-loading" role="status" aria-live="polite">
+  <div id="boot-title">NIGHT SHIFT<br/>BRAWL</div>
+  <div id="boot-status">MEMUAT GAME…</div>
+  <div id="boot-bar-wrap"><div id="boot-bar"></div></div>
+  <div id="boot-error"></div>
+  <button id="boot-retry" type="button" onclick="location.reload()">↻ COBA LAGI</button>
+</div>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="320" height="180"></canvas>
+    <div id="hud">
+      <div class="plate left">
+        <div class="portrait" id="p-portrait">K</div>
+        <div class="plate-body">
+          <div class="name-row"><span id="p-name">KAI</span><span id="lives">×3</span></div>
+          <div class="bar"><div id="php"></div></div>
+          <div class="sub" id="weapon-label">TANGAN KOSONG</div>
+        </div>
+      </div>
+      <div id="meter-wrap"><span id="meter-label">SP ★</span><div id="meter"><div id="meter-fill"></div></div></div><div id="timer-box"><div id="timer-label">TIME</div><div id="timer">99</div></div>
+      <div class="plate right">
+        <div class="plate-body">
+          <div class="name-row"><span id="enemy-name"></span></div>
+          <div class="bar enemy"><div id="ehp"></div></div>
+          <div class="sub"><span id="wave-label">STAGE 1</span><span id="score-sep"> · </span><span id="score">SKOR 0</span></div>
+        </div>
+        <div class="portrait enemy-p" id="e-portrait">?</div>
+      </div>
+      <div id="boss-bar-wrap"><div id="boss-name">WARDEN</div><div class="bar boss"><div id="boss-hp"></div></div></div>
+      <div id="go-arrow">GO &#9654;&#9654;</div><div id="message"></div><div id="combo"></div><div id="pickup-prompt"></div><div id="grade"></div>
+      <div id="dlg-bars"><div class="dlg-bar top"></div><div class="dlg-bar bottom"></div></div>
+      <div id="dialogue"><div id="dlg-portrait-wrap"><div id="dlg-portrait"></div><div id="dlg-eyelid"></div><div id="dlg-mouth"></div></div><div id="dlg-body"><div id="dlg-name">KAI</div><div id="dlg-text"></div><div id="dlg-en"></div><div id="dlg-actions"><button id="dlg-skip" type="button">LEWATI ⏩</button><div id="dlg-next">ENTER / TAP — LANJUT ▸</div></div></div></div>
+      <div id="pause-overlay"><div id="pause-title">PAUSE</div><button id="resume-btn" type="button">▶ LANJUTKAN</button><div id="pause-btns"><button id="restart-btn" type="button">↻ RESTART</button><button id="menu-btn" type="button">☰ MENU</button></div><div id="pause-controls">PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH)</div><div id="pause-hint">ESC / P — LANJUT</div></div>
+      <div id="boss-card"><div id="boss-card-sub">BOSS</div><div id="boss-card-name">WARDEN</div></div>
+      <div id="debug"></div>
+      <div id="overlay">
+        <div id="title">NIGHT SHIFT<br/>BRAWL</div>
+        <div id="subtitle">SHIFT MALAM. ATAP KOTA. SATU ORANG MELAWAN SEMUA.</div>
+        <div id="controls">PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK</div>
+        <div id="hero-select">
+          <button class="hero-card selected" id="hero-kai"><span class="hero-face" id="face-kai"></span><b>1 · KAI</b><small>SEIMBANG · HP 100</small></button>
+          <button class="hero-card" id="hero-vex"><span class="hero-face" id="face-vex"></span><b>2 · VEX</b><small>CEPAT · HP 85 · DMG −25%</small></button>
+        </div>
+        <button id="start-btn">▶ &nbsp;MULAI MAIN</button><div id="start-hint">TEKAN ENTER ATAU TAP TOMBOL MULAI</div>
+      </div>
+    </div>
+  </div>
+</div>
+<button id="pause-btn" type="button" aria-label="Pause">❚❚</button>
+<div id="touch-ui">
+  <div id="dpad">
+    <button data-key="ArrowUp" class="tbtn dup">▲</button>
+    <button data-key="ArrowLeft" class="tbtn dleft">◀</button>
+    <button data-key="ArrowRight" class="tbtn dright">▶</button>
+    <button data-key="ArrowDown" class="tbtn ddown">▼</button>
+  </div>
+  <div id="abtns">
+    <button data-key="KeyE" class="tbtn small gold">AMBIL</button><button data-key="KeyV" class="tbtn small">BLK</button>
+    <button data-key="ShiftLeft" class="tbtn small">DASH</button>
+    <button data-key="KeyB" class="tbtn small gold">SP</button>
+    <button data-key="KeyC" class="tbtn">JMP</button>
+    <button data-key="KeyX" class="tbtn">KICK</button>
+    <button data-key="KeyZ" class="tbtn big red">HIT</button>
+  </div>
+</div>
+</body>
+</html>

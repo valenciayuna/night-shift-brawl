@@ -1,0 +1,1 @@
+var e=new URL(`warehouse-B2qVOlNA.ogg`,import.meta.url).href;export{e as default};

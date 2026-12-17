@@ -1,0 +1,1 @@
+var e=new URL(`dojo-O9Cf_K41.ogg`,import.meta.url).href;export{e as default};

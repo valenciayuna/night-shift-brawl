@@ -1,0 +1,1 @@
+var e=new URL(`rooftop-D2f3Gv02.ogg`,import.meta.url).href;export{e as default};
