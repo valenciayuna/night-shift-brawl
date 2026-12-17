@@ -687,3 +687,24 @@ console.log('ALL SIM TESTS PASSED');
   assert(idx.includes('user-scalable=no'),'v77 viewport zoom locked');
   console.log('ok - v77 re-audit asserts');
 }
+
+// v78: empty armed-run hero frames, non-signature run weapon, pose remap
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(game.ARMED_RUN_FRAMES.kai===8&&game.ARMED_RUN_FRAMES.vex===8,'v78 hero armed-run 8 frames');
+  for(const kind of ['kai','vex']){
+    const buf=fs.readFileSync(new URL(`../src/assets/armed-run/${kind}.webp`,import.meta.url));
+    // VP8X canvas size at bytes 24..29 (24-bit LE, stored minus 1): the
+    // sheet must be the full 4x2 grid of 384x256 cells (halo-cleaned
+    // re-encode is far smaller than the near-lossless sheet, so byte
+    // size is not a valid fullness proxy)
+    const w=1+(buf[24]|buf[25]<<8|buf[26]<<16), h=1+(buf[27]|buf[28]<<8|buf[29]<<16);
+    assert(w===1536&&h===512,`v78 armed-run ${kind} sheet full 4x2 grid (${w}x${h})`);
+  }
+  assert(main.includes('HERO_SIGNATURE')&&main.includes('non-signature weapon while running'),
+    'v78 hero non-signature run shows real weapon');
+  assert(main.includes("kind==='cobra'&&pose==='swing'")&&main.includes("kind==='gorate'&&pose==='block'"),
+    'v78 defective cobra/gorate cells remapped');
+  assert(main.includes('transEase'),'v78 state transition smoothing');
+  console.log('ok - v78 armed-run/hero-run/transition asserts');
+}

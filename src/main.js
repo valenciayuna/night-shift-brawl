@@ -437,9 +437,13 @@ const sheetTex={};
 for(const [name,src] of Object.entries(SHEET_SRC)) sheetTex[name]=lazyTexture(src,'sheet',1024,1024);
 const POSE_CELL={punch1:3,punch2:4,punch3:5,kick:6,jump:7,hurt:8,down:9,windup:10,
   swing:11,block:12,dash:13,special:14,grab:15,throw:15};
-function poseCell(pose){
+function poseCell(pose,kind){
   if(pose.startsWith('idle'))return 0;
   if(pose.startsWith('walk'))return [1,1,0,2,2,0][+pose.slice(4)%6];
+  // defective generated cells never shown: cobra swing c11 rubber arm
+  // looping over the head, gorate block c12 head swallowed by giant arms
+  if(kind==='cobra'&&pose==='swing')return 5;
+  if(kind==='gorate'&&pose==='block')return 0;
   return POSE_CELL[pose]??0;
 }
 const charPools={};
@@ -523,6 +527,18 @@ for(const [kind,src] of Object.entries(ARMED_SRC)){
 }
 const charIdxByKind={};
 let lastHeroOpacity=1;
+const HERO_SIGNATURE={kai:'bat',vex:'katana'};
+// state-transition smoothing: pose category changes get a 90ms lean/dip
+// settle instead of a hard cut between differently-drawn sheets
+const poseTrans={}; const actorKeys=new WeakMap(); let actorKeySeq=0;
+function actorKey(o){ if(!actorKeys.has(o))actorKeys.set(o,'e'+(++actorKeySeq)); return actorKeys.get(o); }
+let currentActorKey='hero';
+function transEase(key,pose){
+  const cat=pose.startsWith('walk')?'walk':pose.startsWith('idle')?'idle':pose;
+  const rec=poseTrans[key];
+  if(!rec||rec.cat!==cat){ poseTrans[key]={cat,t:G.time}; return 0; }
+  return clamp((G.time-rec.t)/0.09,0,1);
+}
 function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atkT=0,hero=false){
   if(sheetTex[kind])sheetTex[kind].ensure();
   if(pose.startsWith('walk')){ if(weapon&&armedRunTex[kind])armedRunTex[kind].ensure(); else if(runTex[kind])runTex[kind].ensure(); }
@@ -539,6 +555,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const bob=pose.startsWith('idle')?Math.sin(G.time*6+walkT)*1.4:0;
     const ws=(pose==='windup'||pose==='swing')?1.3:1; // baked windup weapon reads as mini club: stretch to run/idle length
     spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(1.18-y/300),1);
+    if(spr.mesh.rotation)spr.mesh.rotation.z=0;
     spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
@@ -579,7 +596,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     return;
   }
   if(pose.startsWith('walk')&&(weapon&&armedRunPools[kind]||runPools[kind])){
-    const armed=!!(weapon&&armedRunPools[kind]&&!(hero&&weapon==='crate'));
+    const armed=!!(weapon&&armedRunPools[kind]&&!(hero&&weapon==='crate')&&(!hero||weapon===HERO_SIGNATURE[kind])); // hero non-signature: unarmed run + real weapon prop in fist, never signature sheet
     const pool=armed?armedRunPools[kind]:runPools[kind];
     const idx=charIdxByKind[kind]||0; if(idx>=pool.length)return;
     charIdxByKind[kind]=idx+1;
@@ -593,7 +610,9 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     // not a cutout gliding; the held-weapon prop uses the same phase
     const bob=Math.abs(Math.sin(walkT*4.5))*1.6;
     spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
-    spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300),h*1.07*(1.18-y/300),1);
+    const te=transEase(currentActorKey,pose), dip=0.97+0.03*te;
+    spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300)/dip,h*1.07*(1.18-y/300)*dip,1);
+    if(spr.mesh.rotation)spr.mesh.rotation.z=face*0.05*(1-te);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
     if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
@@ -603,11 +622,13 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   const idx=charIdxByKind[kind]||0; if(idx>=pool.length)return;
   charIdxByKind[kind]=idx+1;
   const spr=pool[idx];
-  const cell=poseCell(pose);
+  const cell=poseCell(pose,kind);
   spr.tex.offset.set((cell%4)*.25+.001, 1-(Math.floor(cell/4)+1)*.25+.001);
   const h=CHAR_H[kind]||64, bob=pose.startsWith('idle')?Math.sin(G.time*6)*1.2:0;
   spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
-  spr.mesh.scale.set(face*h*(1.18-y/300),h*(1.18-y/300),1);
+  const te2=transEase(currentActorKey,pose), dip2=0.97+0.03*te2;
+  spr.mesh.scale.set(face*h*(1.18-y/300)/dip2,h*(1.18-y/300)*dip2,1);
+  if(spr.mesh.rotation)spr.mesh.rotation.z=face*0.05*(1-te2);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
   spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
   if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
@@ -1759,6 +1780,7 @@ function playerPose(){
 }
 let sprIdx=0, shadowIdx=0;
 function drawActor(kind,x,y,z,face,pose,scale,flash,blink,walkT=0,weapon=null,atkT=0,hero=false){
+  currentActorKey=hero?'hero':(drawActor._key||kind);
   const sx=x-G.camX, sy=y+z;
   if(sx<-50||sx>W+50)return;
   const lunge=(pose==='swing'||pose==='strike'||pose==='windup')?face*7:pose==='down'?face*10:0;
@@ -1856,7 +1878,7 @@ function render(){
   let playerDrawn=false;
   for(const e of actors){
     if(!playerDrawn&&player.y-16<=e.y){ drawHero(); playerDrawn=true; } // hero wins same/slightly-front lane
-    drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
+    drawActor._key=actorKey(e); drawActor(e.kind,e.x,e.y,e.z,e.face,poseFor(e),TYPES[e.type].scale,e.state==='windup'?.12:e.flash,false,e.walkT,e.hasWeapon?e.weapon:null,e.t);
     // NO weapon overlay while running: armed-run sheet carries it.
     if(e.hasWeapon&&e.state!=='down'&&!armedPools[e.kind]&&(!poseFor(e).startsWith('walk')||!armedRunPools[e.kind])){
       const [fdx,fdz]=fistAnchor(e.kind,0,e.y);
@@ -1866,6 +1888,12 @@ function render(){
   }
   if(!playerDrawn) drawHero();
   
+  if(player.weapon&&player.weapon!=='crate'&&player.weapon!==HERO_SIGNATURE[player.kind]&&playerPose().startsWith('walk')){
+    // non-signature weapon while running: the REAL weapon, grip point in
+    // the run fist, bobbing with the stride (fistAnchor follows walkT)
+    const [fdx,fdz]=fistAnchor(player.kind,player.walkT,player.y);
+    drawPropSprite(player.weapon,player.x+player.face*fdx,player.y,player.z+fdz-2,player.face,true,1,heldRot(player.weapon,player.face,player.walkT),true);
+  }
   if(player.state==='pickup'&&player.t>0&&player.pickupType){
     // dedicated pickup animation: grab pose + the item rises from the
     // floor into the hand (crate overhead) with gold sparkles — never a
