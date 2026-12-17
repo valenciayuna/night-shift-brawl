@@ -46,7 +46,7 @@ let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'').replace(/^const DUB_FILES=.*$/m,'').replace(/^const MUSIC_FILES=.*$/m,'');
 const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
 code = storyCode + '\nconst DUB_FILES={}; const MUSIC_FILES={};\n' + code;
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -707,4 +707,38 @@ console.log('ALL SIM TESTS PASSED');
     'v78 defective cobra/gorate cells remapped');
   assert(main.includes('transEase'),'v78 state transition smoothing');
   console.log('ok - v78 armed-run/hero-run/transition asserts');
+}
+
+// v79: dedicated 8-frame SP animation per hero, staged damage
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(game.SPECIAL_DUR===.92,'v79 SP duration .92s (was .45 single pose)');
+  assert([0,1,2,3,4,5,6,7].every(f=>game.specialFrame(game.SPECIAL_DUR-[0,.2,.32,.44,.56,.68,.8,.88][f])===f),
+    'v79 SP frame sequence charge->kick->kick->landing->recovery');
+  for(const kind of ['kai','vex']){
+    const buf=fs.readFileSync(new URL(`../src/assets/special/${kind}.webp`,import.meta.url));
+    const w=1+(buf[24]|buf[25]<<8|buf[26]<<16), h=1+(buf[27]|buf[28]<<8|buf[29]<<16);
+    assert(w===1536&&h===512,`v79 special ${kind} sheet 4x2 grid (${w}x${h})`);
+  }
+  assert(main.includes('specialCharge')&&main.includes('specialHit'),'v79 SP charge+hit SFX');
+  assert(main.includes('SP ★ SIAP! B'),'v79 meter full label');
+  for(const kind of ['kai','vex']){
+    game.selectHero(kind); game.startGame(); frames(5); dismissDialogue();
+    game.enemies.length=1; const e=game.enemies[0];
+    e.x=game.player.x+40; e.y=game.player.y; e.hp=999; e.dead=false; e.state='chase';
+    game.player.state='idle'; game.player.t=0; game.player.weapon=null; game.G.meter=100;
+    const hp0=e.hp;
+    frames(1,['KeyB']);
+    assert(game.player.state==='special'&&game.G.meter===0,`v79 ${kind} SP starts, meter spent`);
+    frames(12); // ~.2s charge: leg not out yet
+    assert(e.hp===hp0,`v79 ${kind} charge phase deals no damage`);
+    frames(20); // past first kick .40s
+    assert(e.hp<hp0,`v79 ${kind} first spinning kick hits (${hp0}->${e.hp})`);
+    const hp1=e.hp; e.x=game.player.x+40; e.y=game.player.y; e.dead=false;
+    frames(25); // past second kick .60s + recovery
+    assert(e.hp<hp1||e.dead,`v79 ${kind} second kick hits (${hp1}->${e.hp})`);
+    frames(30);
+    assert(game.player.state!=='special',`v79 ${kind} SP ends into recovery/idle`);
+  }
+  console.log('ok - v79 SP animation asserts');
 }

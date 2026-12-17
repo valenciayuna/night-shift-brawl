@@ -72,6 +72,8 @@ import armedRunVex from './assets/armed-run/vex.webp';
 import armedRunWarden from './assets/armed-run/warden.webp';
 import armedRunCutter from './assets/armed-run/cutter.webp';
 import armedRunLandlord from './assets/armed-run/landlord.webp';
+import specialKai from './assets/special/kai.webp';
+import specialVex from './assets/special/vex.webp';
 const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,vex:portVex,bruno:portBruno,warden:portWarden,cutter:portCutter,landlord:portLandlord};
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
@@ -497,6 +499,24 @@ for(const [kind,src] of Object.entries(ARMED_RUN_SRC)){
     armedRunPools[kind].push({mesh,tex,mat});
   }
 }
+// Dedicated SP sheets (v79): 8 generated frames per hero — charge,
+// twist, lift, two airborne spinning kicks, sweep, landing, recovery.
+// Identity checked against base sprites; magenta-keyed, bleed cleaned.
+const SPECIAL_SRC={kai:specialKai,vex:specialVex};
+const SPECIAL_DUR=.92, SPECIAL_FRAMES=8;
+const specialPools={}, specialTex={};
+for(const [kind,src] of Object.entries(SPECIAL_SRC)){
+  const base=lazyTexture(src,'strip',1536,512,4); specialTex[kind]=base;
+  const tex=base.cloneTex(); tex.repeat.set(.25,.5);
+  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.05,depthWrite:false,depthTest:false,side:THREE.DoubleSide});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);
+  mesh.visible=false; scene.add(mesh);
+  specialPools[kind]={mesh,tex,mat};
+}
+function specialFrame(t){ // t = seconds remaining
+  const el=SPECIAL_DUR-t;
+  return el<.15?0:el<.27?1:el<.38?2:el<.50?3:el<.62?4:el<.74?5:el<.84?6:7;
+}
 const WEAPON_ROW={bottle:0,wrench:1,brick:2,soda:3,katana:0,chain:1,pipe:2,crowbar:3,bat:0}; // crate held as prop overhead, never a sheet figure
 const WEAPON_SHEET={bottle:'b',wrench:'b',brick:'b',soda:'b',katana:'a',chain:'a',pipe:'a',crowbar:'a',bat:'c'};
 const kaiWeaponPool=[];
@@ -544,6 +564,24 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   if(pose.startsWith('walk')){ if(weapon&&armedRunTex[kind])armedRunTex[kind].ensure(); else if(runTex[kind])runTex[kind].ensure(); }
   if(weapon&&armedTex[kind])armedTex[kind].ensure();
   if(hero&&weapon&&weaponTex[kind+WEAPON_SHEET[weapon]])weaponTex[kind+WEAPON_SHEET[weapon]].ensure();
+  if(hero&&pose==='special'&&specialTex[kind])specialTex[kind].ensure();
+  if(hero&&pose==='special'&&specialPools[kind]){
+    const spr=specialPools[kind], frame=specialFrame(atkT), el=SPECIAL_DUR-atkT;
+    spr.tex.offset.set((frame%4)*.25,frame<4?.5:0); spr.tex.needsUpdate=true;
+    const h=CHAR_H[kind]||64, lane=1.18-y/300;
+    // airborne arc through the two spinning-kick frames, grounded charge/landing
+    const arc=el<.27?0:el>.74?0:Math.sin((el-.27)/.47*Math.PI)*17;
+    const charge=frame===0?1+Math.sin(G.time*55)*.018:1; // trembling charge
+    spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; lastHeroOpacity=spr.mat.opacity;
+    spr.mesh.scale.set(face*h*1.5*lane*charge,h*lane/charge,1);
+    if(spr.mesh.rotation)spr.mesh.rotation.z=0;
+    spr.mesh.position.set(x-G.camX,y+z+arc+h/2-9,clamp(y/40,-1,2));
+    spr.mesh.renderOrder=152;
+    if(flash>0)spr.mat.color.setScalar(3.2);
+    else if(kind==='vex')spr.mat.color.setRGB(1.25,.78,1.18); else spr.mat.color.setRGB(1.22,1.08,.82);
+    charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
+    return;
+  }
   if(weapon&&!hero&&armedPools[kind]&&(pose.startsWith('idle')||pose==='windup'||pose==='swing'||pose==='hurt')){
     const idx=charIdxByKind[kind]||0; if(idx>=armedPools[kind].length)return;
     charIdxByKind[kind]=idx+1;
@@ -963,7 +1001,9 @@ const SFX={
   down:()=>{ sfxStats.last='down'; noiseBurst(.22,.85,420,'lowpass'); thump(90,32,.26,.9); },
   jump:()=>whoosh(.13),
   boss:()=>{ sfxStats.last='boss'; noiseBurst(.35,.85,300,'lowpass'); thump(70,34,.4,.9); },
-  clear:()=>{ sfxStats.last='clear'; noiseBurst(.18,.6,3400,'highpass'); thump(330,520,.18,.45); }
+  clear:()=>{ sfxStats.last='clear'; noiseBurst(.18,.6,3400,'highpass'); thump(330,520,.18,.45); },
+  specialCharge:()=>{ sfxStats.last='specialCharge'; thump(90,420,.34,.5); whoosh(.16); },
+  specialHit:()=>{ sfxStats.last='specialHit'; noiseBurst(.14,.95,620); thump(105,34,.2,.95); whoosh(.24); }
 };
 
 // ---------- input ----------
@@ -1055,7 +1095,7 @@ const HEROES={
   vex:{name:'VEX',maxHp:85,speed:134,dmgMul:.75,cdMul:.85}
 };
 const player={kind:'kai',x:70,y:44,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
-  combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false};
+  combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false,spHit1:false,spHit2:false};
 let enemies=[], drops=[], projectiles=[], sparks=[], particles=[], barrels=[];
 const LANE_MIN=26,LANE_MAX=52; // floor only: feet y-9<=43, ring y-2<=50, below parapet face on every stage bg
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
@@ -1483,17 +1523,36 @@ function updatePlayer(dt){
   }
   if(p.state==='dash'){ p.x+=p.vx*dt; }
   if(blocking){ p.state='block'; p.t=.12; p.mvx=0; p.mvy=0; }
-  if(pressed.KeyB&&G.meter>=100&&p.state!=='hurt'&&!p.grabbed&&!p.dead){
-    G.meter=0; p.state='special'; p.t=.45; p.iframes=Math.max(p.iframes,.5);
-    G.shake=1; G.hitStop=Math.max(G.hitStop,.06); showMsg('CYCLONE KICK!',.9);
-    perc(.25,.12,false); addParticles(p.x,p.y,26);
-    for(const e of enemies) if(!e.dead&&Math.abs(e.x-p.x)<64&&Math.abs(e.y-p.y)<26)
-      hurtEnemy(e,Math.round(26*HEROES[p.kind].dmgMul),220,{forceDown:true,launch:true,heavyHit:true});
+  if(pressed.KeyB&&G.meter>=100&&p.state!=='hurt'&&!p.grabbed&&!p.dead&&!busy){
+    // v79: full 8-frame SP — charge (.27s, no damage) -> spinning kick
+    // hit 1 -> second kick hit 2 (launch) -> landing/recovery. Damage
+    // lands WITH the leg frames, never instantly on button press.
+    G.meter=0; p.state='special'; p.t=SPECIAL_DUR; p.spHit1=false; p.spHit2=false;
+    p.iframes=Math.max(p.iframes,SPECIAL_DUR+.08); p.mvx=0; p.mvy=0;
+    showMsg(p.kind==='vex'?'PHANTOM CYCLONE!':'CYCLONE KICK!',1);
+    SFX.specialCharge(); addParticles(p.x,p.y,18,p.kind==='vex'?0x2fd8c8:0xd8a43c);
   }
+  if(p.state==='special'&&p.t>0){
+    const el=SPECIAL_DUR-p.t, col=p.kind==='vex'?0x2fd8c8:0xd8a43c;
+    if(el<.27){ if(Math.random()<.75)addParticles(p.x+rand(-20,20),p.y,2,col); } // charge gather
+    else if(el<.74){ p.x+=p.face*46*dt; if(Math.random()<.9)addParticles(p.x,p.y,3,col); } // spin drift + trail
+    const strike=(done,at,dmg,knock,down)=>{
+      if(done||el<at)return done;
+      let hitAny=false;
+      for(const e of enemies) if(!e.dead&&Math.abs(e.x-p.x)<74&&Math.abs(e.y-p.y)<30){
+        hurtEnemy(e,Math.max(1,Math.round(dmg*HEROES[p.kind].dmgMul)),knock,{forceDown:down,launch:down,heavyHit:true}); hitAny=true; }
+      SFX.specialHit(); G.shake=Math.max(G.shake,hitAny?1:.55);
+      G.hitStop=Math.max(G.hitStop,hitAny?.07:.03); addParticles(p.x+p.face*22,p.y,hitAny?24:12,col);
+      return true;
+    };
+    p.spHit1=strike(p.spHit1,.40,15,170,false);
+    p.spHit2=strike(p.spHit2,.60,15,240,true);
+  }
+  if(p.state==='special'&&p.t<=0)p.state='idle'; // recovery frame done
   if((pressed.KeyE||pressed.KeyU)&&p.z<=0&&!p.dead&&p.state!=='hurt'&&!p.grabbed) pickupDrop(nearestDrop());
   let mx=0,my=0;
   if(blocking){ /* hold guard: no drift, pose stays block until released */ }
-  else if(!busy&&!p.dead){
+  else if(!busy&&p.state!=='special'&&!p.dead){
     if(keys.ArrowLeft||keys.KeyA){mx=-1;p.face=-1;} if(keys.ArrowRight||keys.KeyD){mx=1;p.face=1;}
     if(keys.ArrowUp||keys.KeyW)my=1; if(keys.ArrowDown||keys.KeyS)my=-1;
     const sp=(p.z>0?118:HEROES[p.kind].speed), diag=(mx&&my)?.82:1;
@@ -1843,7 +1902,20 @@ function drawHero(){
     heroRing.position.set(cx,player.y+FLOOR_BASE_DY,-1);
     heroMarkerPos={x:cx,y:headY-2+bobY,ringX:cx,ringY:player.y+FLOOR_BASE_DY};
   } else { heroMarker.visible=false; heroRing.visible=false; }
-  if(G.mode==='play'&&player.weapon&&player.state==='swing'&&player.t>0){
+  if(G.mode==='play'&&player.state==='special'&&player.t>0){
+    // SP energy arc: gold Kai / teal Vex, grows on charge, whirls with
+    // the spinning-kick frames, fades on landing
+    const el=SPECIAL_DUR-player.t, pr=clamp(el/SPECIAL_DUR,0,1);
+    const grow=el<.27?.45+el/.27*.55:1;
+    const sc=grow*(1.18+.22*Math.sin(pr*Math.PI));
+    heroTrail.visible=true;
+    heroTrail.material.color.set(player.kind==='vex'?0x2fd8c8:0xffc46b);
+    heroTrail.material.opacity=(el<.27?.3+el/.27*.35:Math.sin(clamp((el-.2)/.72,0,1)*Math.PI)*.62);
+    heroTrail.scale.set(player.face*sc,sc,1);
+    if(heroTrail.rotation)heroTrail.rotation.z=player.face*(2.4-pr*7.5);
+    heroTrail.position.set(player.x-G.camX,player.y+player.z+32+(el>.27&&el<.74?Math.sin((el-.27)/.47*Math.PI)*17:0),3);
+  }
+  else if(G.mode==='play'&&player.weapon&&player.state==='swing'&&player.t>0){
     const pr=clamp((0.32-player.t)/0.32,0,1);
     const sc=(TRAIL_SCALE[player.weapon]||1)*(0.85+0.3*Math.sin(pr*Math.PI));
     heroTrail.visible=true;
@@ -1866,6 +1938,7 @@ function render(){
   for(const sp of kaiWeaponPool)sp.mesh.visible=false;
   for(const kind in armedPools)for(const sp of armedPools[kind])sp.mesh.visible=false;
   for(const kind in armedRunPools)for(const sp of armedRunPools[kind])sp.mesh.visible=false;
+  for(const kind in specialPools)specialPools[kind].mesh.visible=false;
   for(const name in propPools)for(const sp of propPools[name])sp.mesh.visible=false;
   for(const m of shadowSprites)m.visible=false; kaiWeaponIdx=0; for(const k in charIdxByKind)charIdxByKind[k]=0; for(const k in propIdx)propIdx[k]=0;
   for(const b of barrels){ if(!b.dead){ drawShadow(b.x,b.y,34,FLOOR_BASE_DY); drawPropSprite(b.kind||'barrel',b.x,b.y,FLOOR_BASE_DY+2); } }
@@ -1906,7 +1979,13 @@ function render(){
     drawPropSprite('crate',player.x+player.face*19,player.y,player.z+34,player.face,true,1,0,true);
   else if(player.weapon&&playerPose()==='kick')
     drawPropSprite(player.weapon,player.x+player.face*17,player.y,player.z+36,player.face,true,1,heldRot(player.weapon,player.face),true);
-  else if(player.weapon&&['jump','dash','block','special','grab','throw'].includes(playerPose()))
+  else if(player.weapon&&playerPose()==='special'){
+    // held weapon whirls around the hero with the spin, grip orbiting —
+    // never frozen at a fixed anchor while the body rotates under it
+    const el=SPECIAL_DUR-player.t, a=player.face*(el*11);
+    drawPropSprite(player.weapon,player.x+Math.cos(a)*24,player.y,player.z+32+Math.sin(a)*15,player.face,true,1,a+1.2,true);
+  }
+  else if(player.weapon&&['jump','dash','block','grab','throw'].includes(playerPose()))
     drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+34,player.face,true,1,heldRot(player.weapon,player.face),true); // never vanishes mid-jump/dash/block
   else if(player.weapon&&(playerPose()==='hurt'||playerPose()==='down'))
     drawPropSprite(player.weapon,player.x+player.face*16,player.y,player.z+14,player.face,true,1,-.5*player.face,true);
@@ -1948,7 +2027,10 @@ function updateHud(){
   else pp.style.display='none';
   const mw=$('meter-wrap'); if(mw&&mw.style)mw.style.display=inPlay?'flex':'none';
   const mf=$('meter-fill'); mf.style.width=G.meter+'%';
-  mf.style.background=G.meter>=100?'#e8e0d0':'#d8a43c';
+  const spFull=G.meter>=100;
+  mf.style.background=spFull?'#fff3d0':'#d8a43c';
+  mf.style.boxShadow=spFull?'0 0 10px 3px rgba(255,196,107,.95)':'none';
+  const ml=$('meter-label'); if(ml)ml.textContent=spFull?'SP ★ SIAP! B':'SP ★';
   $('weapon-label').textContent=player.weapon?WEAPONS[player.weapon].name+' · '+player.weaponDur+'×':'TANGAN KOSONG';
   const boss=enemies.find(e=>TYPES[e.type].boss&&!e.dead);
   const near=boss||enemies.filter(e=>!e.dead).sort((a,b)=>dist2(player,a)-dist2(player,b))[0];
@@ -2006,14 +2088,16 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,MUSIC_TRACKS,MUSIC_BOSS,desiredMusicKey,updateMusic,togglePause,setPaused,showMsg,
+window.__game={G,player,HEROES,SPECIAL_DUR,specialFrame,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,MUSIC_TRACKS,MUSIC_BOSS,desiredMusicKey,updateMusic,togglePause,setPaused,showMsg,
   get muted(){return muted}, audioState:()=>({ctx:audioCtx?audioCtx.state:'none',unlocked:audioUnlocked,sfx:{...sfxStats},music:musicKey,muted,dubOn}), get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   bootState:()=>({started:lazyStats.started,loaded:lazyStats.loaded,failed:lazyStats.failed,essentialDone,
     tex:{bg0:[bgLazy[0].loaded,bgLazy[0].base.image&&bgLazy[0].base.image.width],
       kaiSheet:[sheetTex.kai.loaded,sheetTex.kai.base.image&&sheetTex.kai.base.image.width],
       kaiRun:[runTex.kai.loaded,runTex.kai.base.image&&runTex.kai.base.image.width],
-      spikeArmedRun:[armedRunTex.spike.loaded,armedRunTex.spike.base.image&&armedRunTex.spike.base.image.width]}}),
+      spikeArmedRun:[armedRunTex.spike.loaded,armedRunTex.spike.base.image&&armedRunTex.spike.base.image.width],
+      specialKai:[specialTex.kai.loaded,specialTex.kai.base.image&&specialTex.kai.base.image.width],
+      specialVex:[specialTex.vex.loaded,specialTex.vex.base.image&&specialTex.vex.base.image.width]}}),
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // ---------- boot: preload ONLY wave-1 essentials, with real progress ----------
 // v74: NO time cap. The v73 12s cap released the loading screen into a
@@ -2035,6 +2119,7 @@ let essentialDone=false;
     // hero weapon sheets MUST land before play: first pickup on a slow
     // phone used to show the boxy placeholder figure (user: kotak aneh)
     ...Object.values(weaponTex).map(t=>()=>t.ensure()),
+    ...Object.values(specialTex).map(t=>()=>t.ensure()), // SP sheet ready before first full meter
     ...['vex','cobra','gorate'].flatMap(k=>[()=>sheetTex[k].ensure(),()=>runTex[k].ensure(),
       ...(armedRunTex[k]?[()=>armedRunTex[k].ensure()]:[]),...(armedTex[k]?[()=>armedTex[k].ensure()]:[])]),
     ...Object.keys(propTex).map(n=>()=>propTex[n].ensure()),
