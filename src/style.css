@@ -252,3 +252,16 @@ body.dialogue-on #pause-btn{display:none!important}
   #dlg-next{font-size:12px}
   #boss-card{top:13vh}
 }
+
+/* v77 landscape phone: touch controls shrink + inset so nothing clips at edges */
+@media (orientation:landscape) and (max-height:500px){
+  body.touch #touch-ui{padding:6px 22px calc(6px + env(safe-area-inset-bottom))}
+  #dpad{width:118px;height:118px}
+  #dpad .tbtn{width:42px;height:42px}
+  .dup{left:38px}.ddown{left:38px}.dleft{top:38px}.dright{top:38px}
+  #abtns{grid-template-columns:repeat(3,46px);gap:6px}
+  .tbtn{width:46px;height:46px;font-size:11px}
+  .tbtn.big{width:54px;height:54px;font-size:13px}
+  .tbtn.small{width:42px;height:42px}
+}
+html,body{touch-action:none;overscroll-behavior:none}

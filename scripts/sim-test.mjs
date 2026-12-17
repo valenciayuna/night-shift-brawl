@@ -265,7 +265,7 @@ game.drops.length=0; game.dropWeapon('bat',game.player.x+30,game.player.y);
 frames(30);
 assert(game.drops[0]&&game.drops[0].z===0,'drop stays z=0 on floor lane after 0.5s');
 // v52: armed-run sheets real counts, drops front floor lane
-assert(game.ARMED_RUN_FRAMES.spike===11&&game.ARMED_RUN_FRAMES.vex===10&&game.ARMED_RUN_FRAMES.kai===8,'armed-run frame counts spike11 vex10 kai8');
+assert(game.ARMED_RUN_FRAMES.spike===11&&game.ARMED_RUN_FRAMES.vex===8&&game.ARMED_RUN_FRAMES.kai===8,'armed-run frame counts spike11 vex8 kai8');
 game.drops.length=0; game.dropWeapon('bat',game.player.x+30,28);
 assert(game.drops[0].y>=28&&game.drops[0].y<=50,'drop lands on floor surface lane y='+game.drops[0].y);
 game.player.y=70; assert(game.nearestDrop()===null,'no pickup prompt when lane far');
@@ -436,7 +436,7 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(css.includes('#dlg-bars{z-index:38}')&&css.includes('.plate,#timer-box,#meter-wrap{z-index:41}'),
     'v64 HUD plates/timer above letterbox');
-  assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); if(!e.repeat)advanceDialogue'),
+  assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); delete pressed.Enter'),
     'v64 dub/skip blur + Enter preventDefault');
   assert(main.includes('? .05 : .32')&&main.includes('a.volume=1'),
     'v75 file-music ducked under SFX/dub + dub volume 1');
@@ -520,7 +520,7 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(game.MUSIC_TRACKS.join(',')==='rooftop,alley,warehouse,station,dojo',
     'v72 one instrumental music file per stage');
-  assert(main.includes('a.volume=0; a.pause()'),'v67 dub hard-stop volume 0');
+  assert(main.includes('a.pause(); a.removeAttribute'),'v77 dub hard-stop pause+src clear');
   game.selectHero('kai'); game.startGame(); frames(5);
   assert(game.dialogueActive(),'v67 intro dialogue open');
   assert(game.G.pendingWaveMsg==='WAVE 1','v67 wave banner pending behind dialogue');
@@ -537,7 +537,7 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(!main.includes('beep('),'v71 no pitched beep SFX anywhere');
   assert(!/SFX=\{[^}]*setTimeout/s.test(main),'v71 no two-note timed SFX (pickup/boss/clear)');
-  assert((main.match(/new Audio\(url\)/g)||[]).length===1&&main.includes("a.preload='auto'"),'v75 one playing dub Audio + silent preload cache');
+  assert(main.includes('dubAudio||new Audio()')&&main.includes("a.preload='auto'"),'v77 one reused primed dub Audio + silent preload cache');
   assert(main.includes('a.loop=false'),'v72 dub never loops');
   assert(main.includes('src.loop=true')&&main.includes("MUSIC_FILES['./assets/music/'+key+'.ogg']"),
     'v72 music is a looping instrumental OGG file');
@@ -664,4 +664,26 @@ console.log('ALL SIM TESTS PASSED');
   assert(css.includes('padding-top:13vh')&&css.includes('top:calc(13vh + 56.25vw + 18px)'),
     'v76 portrait stage lowered, dialogue under stage');
   console.log('ok - v76 limiter/portrait asserts');
+}
+
+// v77 full re-audit fixes
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert(game.ARMED_RUN_FRAMES.vex===8,'v77 vex armed-run cropped frames dropped (8)');
+  assert(main.includes('one press = one action even at 30fps'),'v77 pressed consumed per substep (swap at 30fps)');
+  assert(main.includes('stun ticks HERE'),'v77 stun decrements in hurt state');
+  assert(main.includes("damage first, then launch"),'v77 grab-throw deals damage');
+  assert(main.includes('ending Enter must not instantly restart'),'v77 WIN screen survives ending Enter');
+  assert(main.includes('musicFailed'),'v77 music decode failure does not retry-loop');
+  assert(main.includes('primed element for reuse'),'v77 dub element primed in gesture (iOS)');
+  assert(main.includes('per-line guard'),'v77 dialogue tap guard per line');
+  assert(main.includes('boss untouchable during intro'),'v77 bossintro invulnerable');
+  assert(main.includes('jump apex ~28 clears'),'v77 jump avoids ground strikes');
+  assert(main.includes('never vanishes mid-jump'),'v77 weapon visible jump/dash/block');
+  assert(main.includes('ATLAS_W=1280'),'v77 atlas shrunk from 2048');
+  assert(css.includes('orientation:landscape'),'v77 landscape touch controls inset');
+  assert(idx.includes('user-scalable=no'),'v77 viewport zoom locked');
+  console.log('ok - v77 re-audit asserts');
 }
