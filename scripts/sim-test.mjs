@@ -43,9 +43,9 @@ const sandbox = {
 sandbox.window = sandbox; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
-code = code.replace(/^import .*$/gm,'').replace(/^const DUB_FILES=.*$/m,'').replace(/^const MUSIC_FILES=.*$/m,'');
+code = code.replace(/^import .*$/gm,'').replace(/^const MUSIC_FILES=.*$/m,'');
 const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
-code = storyCode + '\nconst DUB_FILES={}; const MUSIC_FILES={};\n' + code;
+code = storyCode + '\nconst MUSIC_FILES={};\n' + code;
 code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
@@ -412,7 +412,7 @@ console.log('ALL SIM TESTS PASSED');
     for(let st=0;st<5;st++) for(const sc of ['intro','mid','boss','clear']){
       const lines=game.sceneLines(sc,st);
       assert(lines.length>=2, hero+' stage'+st+' '+sc+' dialogue lines='+lines.length);
-      assert(lines.every(l=>l[3]&&l[5]), hero+' stage'+st+' '+sc+' EN dub text+id');
+      assert(lines.every(l=>l.length===5&&l[0]&&l[1]&&l[2]&&l[3]&&l[4]), hero+' stage'+st+' '+sc+' line shape kind/name/ID/EN/expr');
     }
     assert(game.sceneLines('ending').length>=2, hero+' ending dialogue');
   }
@@ -420,14 +420,12 @@ console.log('ALL SIM TESTS PASSED');
   game.selectHero('kai'); game.startGame(); frames(3);
   assert(game.dialogueActive(),'v63 intro dialogue opens');
   assert(sandbox.document.getElementById('dlg-en').textContent.length>5,'EN subtitle shown');
-  const before=game.toggleDub(); assert(before===false,'dub toggle off');
-  assert(game.toggleDub()===true,'dub toggle on');
   game.skipDialogue(); frames(3);
   // boss scene dialogue
   game.spawnBoss(); frames(2);
   assert(game.dialogueActive(),'boss intro dialogue opens');
   game.skipDialogue(); frames(3);
-  console.log('ok - v63 story/dub/music asserts');
+  console.log('ok - v63 story/music asserts');
 }
 
 // v64: letterbox under HUD, timer frozen every scene, dub blur, deeper duck
@@ -437,9 +435,8 @@ console.log('ALL SIM TESTS PASSED');
   assert(css.includes('#dlg-bars{z-index:38}')&&css.includes('.plate,#timer-box,#meter-wrap{z-index:41}'),
     'v64 HUD plates/timer above letterbox');
   assert(main.includes('currentTarget.blur')&&main.includes('preventDefault(); delete pressed.Enter'),
-    'v64 dub/skip blur + Enter preventDefault');
-  assert(main.includes('? .05 : .32')&&main.includes('a.volume=1'),
-    'v75 file-music ducked under SFX/dub + dub volume 1');
+    'v64 skip blur + Enter preventDefault');
+  assert(main.includes('? .05 : .32'),'v75 file-music ducked during dialogue');
   game.selectHero('kai'); game.startGame(); frames(3);
   for(const sc of ['intro','mid','boss','clear']){
     if(game.dialogueActive())game.skipDialogue();
@@ -466,7 +463,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(!main.includes('bassTone')&&!main.includes('musicTick')&&!main.includes('beep('),
     'v75 no synth music/beep/lead/arp (oscillator only for impact thump)');
   assert(main.includes('!dialogueVisible())return'),
-    'v65 playDub/speakFallback require visible dialogue');
+    'v65 voice blips require visible dialogue');
   for(const hero of ['kai','vex']){
     game.selectHero(hero); game.startGame(); frames(3);
     assert(game.dialogueActive(), 'v65 '+hero+' opening dialogue active after start');
@@ -480,14 +477,14 @@ console.log('ALL SIM TESTS PASSED');
     assert(!game.dialogueVisible()&&sandbox.document.getElementById('dialogue').style.display==='none',
       'v65 '+hero+' dialogue hidden after skip');
   }
-  console.log('ok - v65 dialogue visible + dub guard asserts');
+  console.log('ok - v65 dialogue visible + blip guard asserts');
 }
 
 // v66: full-audit fixes
 {
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert(main.includes('if(muted)stopDub()'),'v66 mute stops playing dub');
-  assert(main.includes("addEventListener('blur',onWindowBlur)"),'v66 blur clears keys + stops dub');
+  assert(main.includes('if(muted)stopBlips()'),'v82 mute stops voice blips');
+  assert(main.includes("addEventListener('blur',onWindowBlur)"),'v66 blur clears keys + stops blips');
   assert(main.includes('tok===runToken'),'v66 stale game-over timeout cannot kill new run');
   assert(main.includes('skipDialogue(true)'),'v66 menu suppresses clear-scene callback');
   // M during dialogue toggles exactly once, combat input does not queue
@@ -520,7 +517,6 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(game.MUSIC_TRACKS.join(',')==='rooftop,alley,warehouse,station,dojo',
     'v72 one instrumental music file per stage');
-  assert(main.includes('a.pause(); a.removeAttribute'),'v77 dub hard-stop pause+src clear');
   game.selectHero('kai'); game.startGame(); frames(5);
   assert(game.dialogueActive(),'v67 intro dialogue open');
   assert(game.G.pendingWaveMsg==='WAVE 1','v67 wave banner pending behind dialogue');
@@ -537,8 +533,6 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(!main.includes('beep('),'v71 no pitched beep SFX anywhere');
   assert(!/SFX=\{[^}]*setTimeout/s.test(main),'v71 no two-note timed SFX (pickup/boss/clear)');
-  assert(main.includes('dubAudio||new Audio()')&&main.includes("a.preload='auto'"),'v77 one reused primed dub Audio + silent preload cache');
-  assert(main.includes('a.loop=false'),'v72 dub never loops');
   assert(main.includes('src.loop=true')&&main.includes("MUSIC_FILES['./assets/music/'+key+'.ogg']"),
     'v72 music is a looping instrumental OGG file');
   assert(!main.includes('speechSynthesis.speak'),'v71 no TTS voice in gameplay');
@@ -553,7 +547,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(!main.includes('THEMES')&&!main.includes('BOSS_THEME')&&!main.includes('musicTick'),
     'v72 periodic synth bass+drum loop removed (impact thump only)');
   assert(main.includes('dialogueActive() ? .05 : .32'),'v75 dialogue ducking on file music');
-  assert(main.includes('if(muted)stopDub(); updateMusic();'),'v72 M mute updates file music');
+  assert(main.includes('if(muted)stopBlips(); updateMusic();'),'v72 M mute updates file music');
   for(const name of [...game.MUSIC_TRACKS,game.MUSIC_BOSS]){
     const file=new URL('../src/assets/music/'+name+'.ogg',import.meta.url);
     assert(fs.existsSync(file)&&fs.statSync(file).size>150000,'v72 music file exists '+name);
@@ -573,7 +567,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(index.includes('id="boot-loading"')&&index.includes('id="boot-bar"'),'v73 loading screen in static HTML');
   assert(index.includes('width:min(100vw,177.78vh)'),'v73 stage sized by CSS before JS runs');
   assert(index.includes('__bootFail')&&index.includes('boot-retry'),'v73 visible error + retry, never silent black');
-  assert(!main.includes('eager:true'),'v73 dub/music glob not eager');
+  assert(!main.includes('eager:true'),'v73 music glob not eager');
   assert(!main.includes('new THREE.TextureLoader().load'),'v73 no eager TextureLoader at boot');
   assert(main.includes('function lazyTexture')&&main.includes('MEMUAT STAGE 1'),'v73 lazy textures + essential preload progress');
   assert(main.includes('webglcontextlost'),'v73 WebGL context-loss shows message');
@@ -677,7 +671,6 @@ console.log('ALL SIM TESTS PASSED');
   assert(main.includes("damage first, then launch"),'v77 grab-throw deals damage');
   assert(main.includes('ending Enter must not instantly restart'),'v77 WIN screen survives ending Enter');
   assert(main.includes('musicFailed'),'v77 music decode failure does not retry-loop');
-  assert(main.includes('primed element for reuse'),'v77 dub element primed in gesture (iOS)');
   assert(main.includes('per-line guard'),'v77 dialogue tap guard per line');
   assert(main.includes('boss untouchable during intro'),'v77 bossintro invulnerable');
   assert(main.includes('jump apex ~28 clears'),'v77 jump avoids ground strikes');
@@ -772,4 +765,25 @@ console.log('ALL SIM TESTS PASSED');
   assert(main.includes('e.thrown=false'),'v81 thrown flag resets');
   assert(main.includes('setTimeout(()=>fin(false),8000)'),'v81 boot portrait load timeout');
   console.log('ok - v81 code-audit asserts');
+}
+
+// v82: story rewrite + dub removed, per-character voice blips
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const idx=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert(!/dub/i.test(main.replace('no dub',''))&&!idx.includes('dlg-dub'),'v82 dub fully removed (code+button)');
+  assert(!fs.existsSync(new URL('../src/assets/dub',import.meta.url)),'v82 dub audio files deleted');
+  assert(main.includes('VOICE_BLIP')&&main.includes('voiceBlip(kind,expr)'),'v82 per-character voice blips on typewriter');
+  const pitches=new Set(Object.values(game.VOICE_BLIP).map(v=>v[0]));
+  assert(pitches.size===9,'v82 nine distinct character pitches');
+  assert(main.includes('stopBlips()'),'v82 blips stop on dialogue close/skip/mute');
+  // story coherence anchors
+  const all=JSON.stringify(game.SCENES);
+  for(const w of ['Rara','kereta terakhir','telur setengah matang','buku itu terbakar','upeti'])
+    assert(all.toLowerCase().includes(w.toLowerCase()),'v82 story anchor: '+w);
+  let lines=0; for(const h of ['kai','vex']){ game.selectHero(h);
+    for(let st=0;st<5;st++)for(const sc of ['intro','mid','boss','clear'])lines+=game.sceneLines(sc,st).length;
+    lines+=game.sceneLines('ending').length; }
+  assert(lines===94,'v82 total story lines='+lines);
+  console.log('ok - v82 story/blip asserts');
 }

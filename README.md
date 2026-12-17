@@ -23,7 +23,6 @@ rampasan, boss di akhir stage, dan dialog cerita per stage.
 | Spesial (meter SP penuh) | B | — | SP |
 | Pause | Esc / P | — | ❚❚ |
 | Suara on/off | M | — | — |
-| Dub Inggris on/off | N | tombol DUB EN | tap DUB EN |
 | Pilih hero Kai / Vex | 1 / 2 | klik kartu | tap kartu |
 | Lanjut dialog | Enter / Space | klik dialog | tap dialog |
 | Lewati dialog | tombol LEWATI | — | tap LEWATI |
@@ -57,8 +56,8 @@ Genre jam: Action & adventure (`action-adventure`).
 Playtest: https://valenciayuna.github.io/night-shift-brawl/
 
 
-## Story, dub & music
+## Story, voice blips & music
 
 - Animated cinematic dialogue (letterbox, living portraits: bob/blink/talking mouth/expressions) at every stage intro, mid-stage, boss intro, stage clear, and ending — separate Kai and Vex storylines.
-- English voice dub for all 94 dialogue lines, distinct voice per character, Indonesian subtitles with English line below. Toggle with **N** or the DUB EN button; **M** mutes all sound.
+- 94 dialogue lines with Indonesian text and English subtitle below; each character speaks in small retro voice blips (distinct pitch/timbre per character) synced to the typewriter. **M** mutes all sound.
 - Generated instrumental OGG music loops per stage (rooftop/alley/warehouse/station/dojo) plus an intense boss loop, ducked under dialogue. Regenerate with `python3 scripts/generate-music.py`.

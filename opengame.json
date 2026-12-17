@@ -2,7 +2,7 @@
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Night Shift Brawl",
   "tagline": "Satu shift malam. Lima stage. Semua preman kota.",
-  "description": "Beat'em up arcade 16-bit dengan cerita dan dub Inggris: pilih Kai kurir shift malam atau Vex mantan anggota geng, lawan gelombang preman Lampu Padam di lima stage — atap, gang neon, gudang, stasiun, dojo — dialog cerita per stage dan boss, combo tiga pukulan, tendangan, dash, block, jurus spesial, sepuluh senjata rampasan, musik per stage dan tema boss.",
+  "description": "Beat'em up arcade 16-bit dengan cerita dan suara blip retro per tokoh: pilih Kai kurir shift malam atau Vex mantan anggota geng, lawan gelombang preman Lampu Padam di lima stage — atap, gang neon, gudang, stasiun, dojo — dialog cerita per stage dan boss, combo tiga pukulan, tendangan, dash, block, jurus spesial, sepuluh senjata rampasan, musik per stage dan tema boss.",
   "genre": "action-adventure",
   "kind": "game",
   "build": {

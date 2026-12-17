@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { SCENES } from './story.js';
-const DUB_FILES=import.meta.glob('./assets/dub/*.mp3',{query:'?url',import:'default'}); // lazy: no dub downloads at boot
 const MUSIC_FILES=import.meta.glob('./assets/music/*.ogg',{query:'?url',import:'default'}); // lazy: only current stage+boss fetched
 import bgRooftop from './assets/bg-rooftop.webp';
 import bgAlley from './assets/bg-alley.webp';
@@ -1043,7 +1042,7 @@ function onWindowBlur(){
   for(const k in keys)keys[k]=false;
   for(const k in pressed)delete pressed[k];
   touchPointers.clear();
-  if(typeof stopDub==='function')stopDub();
+  if(typeof stopBlips==='function')stopBlips();
   if(G.mode==='play'&&!dialogueActive())setPaused(true);
 }
 addEventListener('blur',onWindowBlur);
@@ -1155,17 +1154,14 @@ function spawnBoss(){
   $('boss-bar-wrap').style.display='none'; $('boss-name').textContent=TYPES[st.boss].name;
   showScene('boss'); // boss intro dialogue; bossintro state waits behind it
 }
-// ---------- story dialogue: animated portraits + English dub ----------
+// ---------- story dialogue: animated portraits + voice blips (no dub) ----------
 let dlgLines=[],dlgIdx=0,dlgChars=0,dlgTimer=null,dlgOnEnd=null,dlgSpeakerKind=null;
-let dubOn=true, dubAudio=null, audioUnlocked=false, dubToken=0, dlgShownAt=0;
+let audioUnlocked=false, dlgShownAt=0, blipCount=0, blipNodes=[];
+const VOICE_BLIP={kai:[520,'square'],vex:[740,'triangle'],spike:[300,'sawtooth'],cobra:[380,'square'],
+  gorate:[185,'sawtooth'],bruno:[160,'triangle'],warden:[225,'square'],cutter:[460,'triangle'],landlord:[132,'sawtooth']};
 function unlockAudio(){ audioUnlocked=true;
   try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==='suspended')audioCtx.resume(); updateMusic(); }catch(e){}
-  // prime ONE reusable dub element inside the gesture so iOS Safari
-  // allows later async play() calls on it (new element per line = silent)
-  try{ if(!dubAudio&&typeof Audio!=='undefined'){ dubAudio=new Audio(); dubAudio.preload='auto';
-    dubAudio.muted=true; const pr=dubAudio.play(); if(pr&&pr.catch)pr.catch(()=>{});
-    dubAudio.pause(); dubAudio.muted=false; } }catch(e){} }
+    if(audioCtx.state==='suspended')audioCtx.resume(); updateMusic(); }catch(e){} }
 addEventListener('pointerdown',unlockAudio);
 addEventListener('touchstart',unlockAudio,{passive:true});
 addEventListener('keydown',unlockAudio);
@@ -1179,49 +1175,36 @@ function dialogueVisible(){
   const d=$('dialogue');
   return dialogueActive()&&!!d&&d.style.display==='flex';
 }
+function stopBlips(){ for(const n of blipNodes){ try{n.stop()}catch(e){} } blipNodes=[]; }
+function voiceBlip(kind,expr){
+  if(muted||!audioUnlocked||!dialogueVisible())return;
+  try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    const [base,wave]=VOICE_BLIP[kind]||VOICE_BLIP.kai;
+    const mul=expr==='angry'?1.18:expr==='happy'?1.12:expr==='sad'||expr==='hurt'?.82:expr==='shock'?1.3:1;
+    const t=audioCtx.currentTime, o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=wave; o.frequency.setValueAtTime(base*mul*(0.94+Math.random()*0.12),t);
+    o.frequency.exponentialRampToValueAtTime(base*mul*0.82,t+0.055);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.045,t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.06);
+    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+0.07);
+    blipNodes.push(o); o.onended=()=>{ blipNodes=blipNodes.filter(n=>n!==o); };
+    blipCount++;
+  }catch(e){}
+}
 function showScene(scene,onEnd=null,stage=G.stage){
   const lines=sceneLines(scene,stage);
   if(!lines.length){ if(onEnd)onEnd(); return false; }
   dlgLines=lines; dlgIdx=0; dlgOnEnd=onEnd; dlgShownAt=performance.now(); delete pressed.Enter; delete pressed.Space;
-  for(const line of lines){ const id=line[5];
-    if(id)resolveAssetUrl(DUB_FILES['./assets/dub/'+id+'.mp3']).then(url=>{
-      if(url&&typeof Audio!=='undefined'){ const a=new Audio(); a.preload='auto'; a.src=url; } }).catch(()=>{}); }
   if(typeof document!=='undefined'&&document.body&&document.body.classList)
     document.body.classList.add('dialogue-on');
   const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.add('on');
   renderDialogue(); return true;
 }
 function showDialogue(idx){ return showScene('intro',null,idx); }
-function stopDub(){
-  dubToken++; // invalidate any pending play(): it must never start after dialogue closes
-  if(dubAudio){ const a=dubAudio; // keep the primed element for reuse
-    try{a.pause(); a.removeAttribute('src'); a.load();}catch(e){} }
-  if(typeof speechSynthesis!=='undefined')try{speechSynthesis.cancel();}catch(e){}
-}
-function playDub(line){
-  stopDub();
-  // dub only ever sounds while the dialogue box is actually on screen
-  if(!dubOn||muted||!audioUnlocked||!dialogueVisible())return;
-  const token=dubToken;
-  const [, , ,en,,id]=line;
-  if(id&&typeof Audio!=='undefined'){
-    // lazy glob: resolve only this line's mp3; re-check dialogue is still
-    // on screen when it arrives, failures stay silent, game continues
-    resolveAssetUrl(DUB_FILES['./assets/dub/'+id+'.mp3']).then(url=>{
-      if(!url||token!==dubToken||!dubOn||muted||!dialogueVisible())return;
-      try{ const a=dubAudio||new Audio(); dubAudio=a; a.src=url; a.volume=1; a.loop=false; a.muted=false;
-        a.onended=()=>{};
-        const pr=a.play();
-        if(pr&&pr.catch)pr.catch(()=>{}); // rejected play stays silent: NO TTS fallback ever
-      }catch(e){}
-    });
-    return;
-  }
-  // no dub file = silence; speechSynthesis fallback removed (vocal artifact in gameplay)
-}
 function endDialogue(){
   if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
-  stopDub();
+  stopBlips();
   const d=$('dialogue'); if(d){ d.style.display='none'; if(d.classList)d.classList.remove('speaking'); }
   const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.remove('on');
   if(typeof document!=='undefined'&&document.body&&document.body.classList)
@@ -1245,17 +1228,17 @@ function renderDialogue(){
   if(dlgTimer)clearInterval(dlgTimer);
   dlgTimer=setInterval(()=>{
     dlgChars++;
+    if(dlgChars%2===0&&!/\s/.test(text[dlgChars-1]||''))voiceBlip(kind,expr);
     $('dlg-text').textContent=text.slice(0,dlgChars);
     if(dlgChars>=text.length){ clearInterval(dlgTimer); dlgTimer=null;
       if(d.classList)d.classList.remove('speaking'); }
   },18);
-  playDub(line);
 }
 function advanceDialogue(){
   if(!dialogueActive())return;
   const text=dlgLines[dlgIdx][2];
   if(dlgChars<text.length){
-    dlgChars=text.length; $('dlg-text').textContent=text;
+    stopBlips(); dlgChars=text.length; $('dlg-text').textContent=text;
     if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
     const d=$('dialogue'); if(d&&d.classList)d.classList.remove('speaking');
     return;
@@ -1269,15 +1252,7 @@ function skipDialogue(suppressCallback=false){
   if(suppressCallback)dlgOnEnd=null; // menu/restart must not trigger clear->next-stage
   endDialogue();
 }
-function toggleDub(){
-  dubOn=!dubOn; if(!dubOn)stopDub();
-  const b=$('dlg-dub'); if(b){ b.textContent=dubOn?'🔊 DUB EN':'🔇 DUB EN';
-    if(b.classList)b.classList.toggle('off',!dubOn); }
-  showMsg(dubOn?'DUB INGGRIS NYALA':'DUB MATI',.8);
-  return dubOn;
-}
 addEventListener('keydown',e=>{
-  if(e.code==='KeyN'){ if(!e.repeat)toggleDub(); return; }
   if(dlgIdx<dlgLines.length&&(e.code==='Enter'||e.code==='Space')){ if(e.preventDefault)e.preventDefault(); delete pressed.Enter; delete pressed.Space; if(!e.repeat)advanceDialogue(); }
 });
 { const _dlg=typeof document!=='undefined'&&document.getElementById('dialogue');
@@ -1286,8 +1261,7 @@ addEventListener('keydown',e=>{
     advanceDialogue(); });
   const _skip=typeof document!=='undefined'&&document.getElementById('dlg-skip');
   if(_skip&&_skip.addEventListener)_skip.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); skipDialogue(); });
-  const _dub=typeof document!=='undefined'&&document.getElementById('dlg-dub');
-  if(_dub&&_dub.addEventListener)_dub.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); toggleDub(); }); }
+ }
 function startStage(idx){
   const st=STAGES[idx];
   G.stage=idx; G.wave=-1; G.camX=0; G.gateX=320; G.timer=99; G.bossSpawned=false; G.goArrow=false;
@@ -1353,7 +1327,7 @@ function toMenu(){
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML='NIGHT SHIFT<br/>BRAWL';
   $('subtitle').textContent='SHIFT MALAM. ATAP KOTA. SATU ORANG MELAWAN SEMUA.';
-  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK · N — DUB';
+  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK';
   $('start-hint').textContent='TEKAN ENTER ATAU TAP TOMBOL MULAI';
   const sb=$('start-btn'); if(sb)sb.innerHTML='▶ &nbsp;MULAI MAIN';
   G.score=0; G.lives=3; G.meter=0; G.hits=0; G.timer=99; projectiles=[]; sparks=[]; particles=[];
@@ -1374,7 +1348,7 @@ function gameOver(win){
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML=win?'SHIFT<br/>SELESAI!':'GAME<br/>OVER';
   $('subtitle').textContent=(win?'KOTA AMAN MALAM INI. ':HEROES[player.kind].name+' TUMBANG DI '+(STAGES[G.stage]?.name||'')+'. ')+'SKOR '+G.score;
-  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK · N — DUB';
+  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK';
   $('start-hint').textContent='TEKAN ENTER UNTUK MAIN LAGI';
   const sb=$('start-btn'); if(sb)sb.innerHTML='▶ &nbsp;MAIN LAGI';
   if(win) SFX.clear();
@@ -2079,7 +2053,7 @@ function loop(now){
     delete pressed.Enter;
     if(essentialDone)startGame(); // gate: no black texture-less gameplay while essentials download
   }
-  if(pressed.KeyM){ muted=!muted; if(muted)stopDub(); updateMusic(); showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
+  if(pressed.KeyM){ muted=!muted; if(muted)stopBlips(); updateMusic(); showMsg(muted?'SUARA MATI':'SUARA NYALA',.8); }
   if(pressed.Backquote) G.debug=!G.debug;
   if((pressed.Escape||pressed.KeyP)&&G.mode==='play') togglePause();
   inputConsumed=false;
@@ -2098,8 +2072,8 @@ function loop(now){
 }
 requestAnimationFrame(loop);
 // hooks for automated playtest / verification
-window.__game={G,player,HEROES,SPECIAL_DUR,specialFrame,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,toggleDub,SCENES,MUSIC_TRACKS,MUSIC_BOSS,desiredMusicKey,updateMusic,togglePause,setPaused,showMsg,
-  get muted(){return muted}, audioState:()=>({ctx:audioCtx?audioCtx.state:'none',unlocked:audioUnlocked,sfx:{...sfxStats},music:musicKey,muted,dubOn}), get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
+window.__game={G,player,HEROES,SPECIAL_DUR,specialFrame,FLOOR_BASE_DY,ARMED_RUN_FRAMES,selectHero,startGame,toMenu,PROP_H,GRIP_PT,RUN_FIST,fistAnchor,heldRot,dropWeapon,startStage,spawnWave,spawnBoss,playerAttack,hurtPlayer,pickupDrop,nearestDrop,advanceDialogue,skipDialogue,dialogueActive,dialogueVisible,showScene,sceneLines,SCENES,voiceBlip,stopBlips,VOICE_BLIP,get blipCount(){return blipCount},MUSIC_TRACKS,MUSIC_BOSS,desiredMusicKey,updateMusic,togglePause,setPaused,showMsg,
+  get muted(){return muted}, audioState:()=>({ctx:audioCtx?audioCtx.state:'none',unlocked:audioUnlocked,sfx:{...sfxStats},music:musicKey,muted,blips:blipCount}), get enemies(){return enemies}, get drops(){return drops}, get barrels(){return barrels},
   LANE_MIN,LANE_MAX,get shadowSprites(){return shadowSprites}, get heroMarkerPos(){return heroMarkerPos}, get heroOpacity(){return lastHeroOpacity},
   bootState:()=>({started:lazyStats.started,loaded:lazyStats.loaded,failed:lazyStats.failed,essentialDone,
     tex:{bg0:[bgLazy[0].loaded,bgLazy[0].base.image&&bgLazy[0].base.image.width],

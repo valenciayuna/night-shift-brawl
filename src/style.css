@@ -203,9 +203,6 @@ body.touch:not(.playing) #pause-btn{display:none}
  box-shadow:3px 3px 0 #12121c;animation:dlg-name-in .25s ease-out}
 @keyframes dlg-name-in{from{transform:skewX(-8deg) translateX(-16px);opacity:0}to{transform:skewX(-8deg);opacity:1}}
 #dlg-en{color:#9fb4d8;font-size:.82em;font-style:italic;min-height:1em}
-#dlg-dub{pointer-events:auto;cursor:pointer;background:#12121c;color:#9fb4d8;border:2px solid #4a4a58;
- font:bold .82em "Courier New",monospace;letter-spacing:.1em;padding:.35em .7em}
-#dlg-dub.off{opacity:.45;text-decoration:line-through}
 
 /* v64: letterbox under HUD plates/timer/meter, dialogue above both */
 #dlg-bars{z-index:38}
@@ -248,8 +245,7 @@ body.dialogue-on #pause-btn{display:none!important}
   #dlg-name{font-size:15px}
   #dlg-text{font-size:17px;line-height:1.45}
   #dlg-en{font-size:13px}
-  #dlg-skip,#dlg-dub{font-size:13px;padding:8px 12px}
-  #dlg-next{font-size:12px}
+  #dlg-skip,  #dlg-next{font-size:12px}
   #boss-card{top:13vh}
 }
 
