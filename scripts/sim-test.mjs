@@ -177,7 +177,7 @@ function clearWave(label){
   assert(e.token===false,'attack token released when interrupted by hit'); e.hp=42; }
 { game.player.weapon='katana'; game.player.weaponDur=5;
   game.drops.push({type:'pipe',x:game.player.x,y:game.player.y,t:14,z:0,vz:0,vx:0});
-  frames(12); frames(2,['KeyE']);
+  frames(40); game.player.state='idle'; game.player.t=0; frames(2,['KeyE']);
   assert(game.player.weapon==='pipe'&&game.drops.some(d=>d.type==='katana'),'swap drops old weapon instead of vanishing w='+game.player.weapon+' drops='+game.drops.map(d=>d.type+'@'+d.z).join(',')+' z='+game.player.z+' st='+game.player.state);
   game.player.weapon=null; game.drops.length=0; }
 clearWave('wave 1');
@@ -231,7 +231,7 @@ game.player.weapon=null; game.drops.length=0;
 game.drops.push({type:'bat',x:game.player.x,y:game.player.y,t:25,z:0,vz:0,vx:0});
 game.player.atkCd=0; game.playerAttack('punch'); frames(2);
 assert(game.player.weapon===null,'punch does NOT auto-pickup weapon');
-frames(12,['KeyE']);
+frames(30); game.player.state='idle'; game.player.t=0; frames(2,['KeyE']);
 assert(game.player.weapon==='bat','E picks up weapon w='+game.player.weapon+' z='+game.player.z+' st='+game.player.state+' near='+(game.nearestDrop()?.type)+' dlg='+game.dialogueActive()+' paused='+game.G.paused+' mode='+game.G.mode+' hs='+game.G.hitStop+' t='+game.player.t+' time='+game.G.time);
 // swing duration readable 0.32s
 game.player.atkCd=0; game.playerAttack('punch');
@@ -355,7 +355,7 @@ assert(game.LANE_MAX===52&&game.LANE_MIN===26,'lane 26-52 feet/ring on floor bel
   game.showMsg('TONGKAT!',5);
   assert(game.G.msgT<=1.2,'banner capped 1.2s msgT='+game.G.msgT);
   const m0=game.G.msgT; frames(30);
-  assert(game.G.msgT<m0,'banner ticks during dialogue');
+  assert(game.G.msgT===m0,'v81 banner frozen during dialogue (not expired unseen)');
   game.skipDialogue(); frames(3);
   assert(Math.abs(game.heroMarkerPos.ringY-(game.player.y+game.FLOOR_BASE_DY))<.01,'hero ring on feet line');
 }
@@ -757,4 +757,19 @@ console.log('ALL SIM TESTS PASSED');
     'v80 spike swing + cobra block cells remapped');
   assert(main.includes('Z / HIT — GRAB!'),'v80 grab prompt');
   console.log('ok - v80 sheet/pose/grab asserts');
+}
+
+// v81: code-audit fixes (focus Enter, pickup busy, durability, dash/block, landed hits)
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert((main.match(/currentTarget\.blur/g)||[]).length>=7,'v81 all menu buttons blur after click');
+  assert(main.includes("'Space','Enter'"),'v81 Enter preventDefault (no focused-button click)');
+  assert(main.includes('!busy&&!blocking) pickupDrop'),'v81 pickup cannot cancel SP/busy/block');
+  assert(main.includes('d.dur??WEAPONS[d.type].dur'),'v81 weapon durability persists through swap');
+  assert(main.includes("blocking&&p.state!=='dash'"),'v81 dash not eaten by block');
+  assert(main.includes("['chase','walk','idle'].includes(e.state)"),'v81 cobra/gorate block can actually trigger');
+  assert(main.includes('if(hurtEnemy(e,dmg,knock,opts))hitAny=true'),'v81 durability only on landed hits');
+  assert(main.includes('e.thrown=false'),'v81 thrown flag resets');
+  assert(main.includes('setTimeout(()=>fin(false),8000)'),'v81 boot portrait load timeout');
+  console.log('ok - v81 code-audit asserts');
 }

@@ -1032,9 +1032,9 @@ if(_ov.addEventListener)_ov.addEventListener('pointerdown',e=>{
   if(G.mode==='title'||G.mode==='over'||G.mode==='win') pressed.Enter=true;
 });
 const _sb=document.getElementById('start-btn');
-if(_sb&&_sb.addEventListener)_sb.addEventListener('click',e=>{ e.stopPropagation(); pressed.Enter=true; });
+if(_sb&&_sb.addEventListener)_sb.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); pressed.Enter=true; });
 addEventListener('keydown',e=>{
-  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(e.code)) e.preventDefault();
   if(!keys[e.code]) pressed[e.code]=true;
   keys[e.code]=true;
 });
@@ -1331,7 +1331,7 @@ function selectHero(kind){
   if(fv)fv.style.backgroundImage=`url(${portVex})`;
   for(const k of Object.keys(HEROES)){
     const card=document.getElementById('hero-'+k);
-    if(card&&card.addEventListener)card.addEventListener('click',e=>{ e.stopPropagation(); selectHero(k); perc(.04,.04,true); });
+    if(card&&card.addEventListener)card.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); selectHero(k); perc(.04,.04,true); });
   } }
 function setPaused(v){
   G.paused=!!v&&G.mode==='play';
@@ -1339,13 +1339,13 @@ function setPaused(v){
 }
 function togglePause(){ if(G.mode==='play'&&!dialogueActive())setPaused(!G.paused); }
 { const _pb=typeof document!=='undefined'&&document.getElementById('pause-btn');
-  if(_pb&&_pb.addEventListener)_pb.addEventListener('click',e=>{ e.stopPropagation(); togglePause(); });
+  if(_pb&&_pb.addEventListener)_pb.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); togglePause(); });
   const _rb=typeof document!=='undefined'&&document.getElementById('resume-btn');
-  if(_rb&&_rb.addEventListener)_rb.addEventListener('click',e=>{ e.stopPropagation(); setPaused(false); });
+  if(_rb&&_rb.addEventListener)_rb.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); setPaused(false); });
   const _rs=typeof document!=='undefined'&&document.getElementById('restart-btn');
-  if(_rs&&_rs.addEventListener)_rs.addEventListener('click',e=>{ e.stopPropagation(); setPaused(false); startGame(); });
+  if(_rs&&_rs.addEventListener)_rs.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); setPaused(false); startGame(); });
   const _mn=typeof document!=='undefined'&&document.getElementById('menu-btn');
-  if(_mn&&_mn.addEventListener)_mn.addEventListener('click',e=>{ e.stopPropagation(); toMenu(); }); }
+  if(_mn&&_mn.addEventListener)_mn.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); toMenu(); }); }
 let runToken=0;
 function toMenu(){
   runToken++; setPaused(false); skipDialogue(true); G.mode='title'; enemies=[]; drops=[];
@@ -1357,7 +1357,8 @@ function toMenu(){
   $('start-hint').textContent='TEKAN ENTER ATAU TAP TOMBOL MULAI';
   const sb=$('start-btn'); if(sb)sb.innerHTML='▶ &nbsp;MULAI MAIN';
   G.score=0; G.lives=3; G.meter=0; G.hits=0; G.timer=99; projectiles=[]; sparks=[]; particles=[];
-  player.weapon=null; player.dead=false; player.hp=player.maxHp; player.state='idle';
+  player.weapon=null; player.dead=false; player.hp=player.maxHp; player.state='idle'; player.grabbed=null;
+  G.bossSpawned=false; G.wave=-1; G.camX=0; G.gateX=320; G.clearT=0; G.hitStop=0; G.shake=0; G.pendingWaveMsg=null; G.goArrow=false; barrels=[];
 }
 function startGame(){
   runToken++;
@@ -1381,31 +1382,33 @@ function gameOver(win){
 
 // ---------- combat helpers ----------
 function hurtEnemy(e,dmg,knock,opts={}){
-  if(e.dead||e.state==='down'||e.state==='bossintro') return; // boss untouchable during intro card
-  if(e.iframes>0&&!opts.launch) return; // rise i-frames: no knockdown juggle-lock
-  if(!opts.launch&&(e.type==='cobra'||e.type==='gorate')&&e.state==='chase'&&Math.random()<.22){
-    e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); SFX.block(); showMsg('DIBLOCK!',.4); return;
+  const dir=opts.dir||player.face;
+  if(e.dead||e.state==='down'||e.state==='bossintro') return false; // boss untouchable during intro card
+  if(e.iframes>0&&!opts.launch) return false; // rise i-frames: no knockdown juggle-lock
+  if(!opts.launch&&(e.type==='cobra'||e.type==='gorate')&&['chase','walk','idle'].includes(e.state)&&Math.random()<.22){
+    e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); SFX.block(); showMsg('DIBLOCK!',.4); return false;
   }
-  e.hp-=dmg; e.flash=.09; e.token=false; addSpark(e.x-player.face*14,e.y,30); addParticles(e.x-player.face*10,e.y,opts.heavyHit?14:7);
+  e.hp-=dmg; e.flash=.09; e.token=false; addSpark(e.x-dir*14,e.y,30); addParticles(e.x-dir*10,e.y,opts.heavyHit?14:7);
   G.score+=10; G.lastGain=10; // small score every landed hit; KO adds the big type bonus below
   G.hits++; G.hitsT=2.2; G.meter=clamp(G.meter+(opts.heavyHit?7:4),0,100);
   const heavy=TYPES[e.type].heavy;
   if(e.hp<=0){
-    e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*player.face; e.vz=opts.launch?85:40;
+    e.dead=true; e.state='down'; e.downT=1.6; e.vx=knock*dir; e.vz=opts.launch?85:40;
     G.score+=TYPES[e.type].score; G.lastGain=TYPES[e.type].score; SFX.down();
     if(e.hasWeapon&&e.weapon){ dropWeapon(e.weapon,e.x,e.y); e.hasWeapon=false; }
     G.hitStop=Math.max(G.hitStop,.09); G.shake=Math.min(1,G.shake+.45);
-    return;
+    return true;
   }
   if(opts.stunned) e.stunned=Math.max(e.stunned,opts.stunned);
   if(!heavy||opts.forceDown){
-    if(opts.launch||dmg>=16){ e.state='down'; e.downT=.85; e.vx=knock*player.face; e.vz=opts.launch?95:50; e.token=false;
+    if(opts.launch||dmg>=16){ e.state='down'; e.downT=.85; e.vx=knock*dir; e.vz=opts.launch?95:50; e.token=false;
       if(e.hasWeapon&&e.weapon&&Math.random()<.8){ dropWeapon(e.weapon,e.x,e.y); e.hasWeapon=false; } }
-    else { e.state='hurt'; e.t=.28; e.vx=knock*.45*player.face; }
-  } else { e.state='hurt'; e.t=.16; e.vx=knock*.12*player.face; }
+    else { e.state='hurt'; e.t=.28; e.vx=knock*.45*dir; }
+  } else { e.state='hurt'; e.t=.16; e.vx=knock*.12*dir; }
   G.hitStop=Math.max(G.hitStop,opts.heavyHit?.085:.055);
   G.shake=Math.min(1,G.shake+(opts.heavyHit?.4:.18));
   SFX[opts.weaponHit?'weapon':opts.kickHit?'kick':opts.heavyHit?'heavy':'punch']();
+  return true;
 }
 function hurtPlayer(dmg,fromX){
   if(player.iframes>0||player.dead||G.mode!=='play') return;
@@ -1422,10 +1425,10 @@ function hurtPlayer(dmg,fromX){
     G.lives--;
     if(G.lives<0){ player.dead=true; player.state='down'; const tok=runToken;
       setTimeout(()=>{ if(tok===runToken&&G.mode==='play')gameOver(false); },900); }
-    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)e.x+=90; showMsg('BANGKIT! ×'+G.lives,1.3); }
+    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)if(!e.dead&&e.state!=='bossintro')e.x=clamp(e.x+90,20,STAGES[G.stage].length-56); showMsg('BANGKIT! ×'+G.lives,1.3); }
   }
 }
-function dropWeapon(type,x,y){ drops.push({type,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,28,50),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
+function dropWeapon(type,x,y,dur){ drops.push({type,dur,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,28,50),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
 function nearestDrop(){
   let best=null,bd=1e9;
   for(const d of drops){ if(d.z>=8)continue;
@@ -1441,8 +1444,8 @@ function pickupDrop(d){
     player.hp=clamp(player.hp+(d.type==='medkit'?55:35),0,player.maxHp); G.score+=200;
     player.state='pickup'; player.t=.3; player.pickupType=d.type; SFX.pickup(); showMsg(d.type==='medkit'?'HP +55':'HP +35',.8); return true;
   }
-  if(player.weapon)dropWeapon(player.weapon,player.x-player.face*14,player.y);
-  player.weapon=d.type; player.weaponDur=WEAPONS[d.type].dur;
+  if(player.weapon)dropWeapon(player.weapon,player.x-player.face*14,player.y,player.weaponDur);
+  player.weapon=d.type; player.weaponDur=d.dur??WEAPONS[d.type].dur;
   player.state='pickup'; player.t=.34; player.pickupType=d.type; SFX.pickup(); addParticles(player.x,player.y,10,0xd8a43c); showMsg(WEAPONS[d.type].name+'!',.7);
   return true;
 }
@@ -1502,7 +1505,7 @@ function playerAttack(kind){
     if(e.dead||e.state==='down'||e.state==='grabbed') continue;
     const dx=(e.x-player.x)*player.face;
     if(dx>-12&&dx<range+(player.weapon?16:10)&&Math.abs(e.y-player.y)<(player.weapon?26:23)&&Math.abs((e.z||0)-player.z)<46){
-      hurtEnemy(e,dmg,knock,opts); hitAny=true;
+      if(hurtEnemy(e,dmg,knock,opts))hitAny=true;
       if(!player.weapon&&kind==='punch'&&player.combo<3) break; // single target early combo, crowd on finisher/weapon
     }
   }
@@ -1525,7 +1528,7 @@ function updatePlayer(dt){
     p.vx=p.face*320; perc(.09,.05,false); addParticles(p.x,p.y,8);
   }
   if(p.state==='dash'){ p.x+=p.vx*dt; }
-  if(blocking){ p.state='block'; p.t=.12; p.mvx=0; p.mvy=0; }
+  if(blocking&&p.state!=='dash'){ p.state='block'; p.t=.12; p.mvx=0; p.mvy=0; }
   if(pressed.KeyB&&G.meter>=100&&p.state!=='hurt'&&!p.grabbed&&!p.dead&&!busy){
     // v79: full 8-frame SP — charge (.27s, no damage) -> spinning kick
     // hit 1 -> second kick hit 2 (launch) -> landing/recovery. Damage
@@ -1543,7 +1546,7 @@ function updatePlayer(dt){
       if(done||el<at)return done;
       let hitAny=false;
       for(const e of enemies) if(!e.dead&&Math.abs(e.x-p.x)<74&&Math.abs(e.y-p.y)<30){
-        hurtEnemy(e,Math.max(1,Math.round(dmg*HEROES[p.kind].dmgMul)),knock,{forceDown:down,launch:down,heavyHit:true}); hitAny=true; }
+        if(hurtEnemy(e,Math.max(1,Math.round(dmg*HEROES[p.kind].dmgMul)),knock,{forceDown:down,launch:down,heavyHit:true,dir:Math.sign(e.x-p.x)||p.face}))hitAny=true; }
       SFX.specialHit(); G.shake=Math.max(G.shake,hitAny?1:.55);
       G.hitStop=Math.max(G.hitStop,hitAny?.07:.03); addParticles(p.x+p.face*22,p.y,hitAny?24:12,col);
       return true;
@@ -1552,7 +1555,7 @@ function updatePlayer(dt){
     p.spHit2=strike(p.spHit2,.60,15,240,true);
   }
   if(p.state==='special'&&p.t<=0)p.state='idle'; // recovery frame done
-  if((pressed.KeyE||pressed.KeyU)&&p.z<=0&&!p.dead&&p.state!=='hurt'&&!p.grabbed) pickupDrop(nearestDrop());
+  if((pressed.KeyE||pressed.KeyU)&&p.z<=0&&!p.dead&&p.state!=='hurt'&&!p.grabbed&&!busy&&!blocking) pickupDrop(nearestDrop());
   let mx=0,my=0;
   if(blocking){ /* hold guard: no drift, pose stays block until released */ }
   else if(!busy&&p.state!=='special'&&!p.dead){
@@ -1606,14 +1609,14 @@ function updateEnemy(e,dt){
   if(e.z>0||e.vz>0){ e.z+=e.vz*dt; e.vz-=980*dt; if(e.z<=0){e.z=0;e.vz=0;} }
   if(e.thrown&&e.state==='down'&&Math.abs(e.vx)>60){
     for(const o of enemies){ if(o!==e&&!o.dead&&o.state!=='down'&&Math.abs(o.x-e.x)<24&&Math.abs(o.y-e.y)<14){
-      hurtEnemy(o,12,160,{forceDown:true,launch:true,heavyHit:true}); } }
+      hurtEnemy(o,12,160,{forceDown:true,launch:true,heavyHit:true,dir:Math.sign(e.vx)||1}); e.thrown=false; } }
   }
   switch(e.state){
     case 'bossintro': e.face=player.x>=e.x?1:-1; if(e.t<=0)e.state='chase'; return;
     case 'grabbed': return;
     case 'down':
       e.x=clamp(e.x+e.vx*dt,20,STAGES[G.stage].length-56); e.vx*=Math.pow(.002,dt); e.downT-=dt;
-      if(e.downT<=0&&!e.dead){ e.state='chase'; e.iframes=.4; }
+      if(e.downT<=0&&!e.dead){ e.state='chase'; e.iframes=.4; e.thrown=false; }
       return;
     case 'hurt':
       e.x=clamp(e.x+e.vx*dt,20,STAGES[G.stage].length-56); e.vx*=Math.pow(.001,dt);
@@ -1645,7 +1648,7 @@ function updateEnemy(e,dt){
   // approach INSIDE attack range (was range+10, so enemies stopped short and never attacked an idle player)
   const wantRange=(e.type==='cobra'||e.type==='vex')?d.range-2:d.range-4;
   let tx=player.x+(e.slotSide||1)*wantRange, ty=clamp(player.y+(e.slotLane||0),28,50);
-  if(adx<d.range+6&&Math.abs(dy)<22&&e.atkCd<=0&&(e.token||attackers<2)){
+  if(adx<d.range+6&&Math.abs(dy)<16&&e.atkCd<=0&&(e.token||attackers<2)){
     e.token=true; e.state='windup'; e.t=d.windup*(d.boss&&e.phase>=2?.72:1);
     e.atkCd=d.cd*rand(.85,1.2); return;
   }
@@ -1785,7 +1788,7 @@ function updateWorld(dt){
   for(const pr of projectiles){
     pr.x+=pr.vx*dt; pr.t-=dt;
     for(const e of enemies){ if(!e.dead&&e.state!=='down'&&Math.abs(e.x-pr.x)<22&&Math.abs(e.y-pr.y)<15){
-      const pw=WEAPONS[pr.type]||WEAPONS.crate; hurtEnemy(e,pw.dmg,pw.knock,{forceDown:true,launch:true,heavyHit:true,stunned:pw.stunned||0}); pr.t=0; break; } }
+      const pw=WEAPONS[pr.type]||WEAPONS.crate; hurtEnemy(e,pw.dmg,pw.knock,{forceDown:true,launch:true,heavyHit:true,stunned:pw.stunned||0,dir:Math.sign(pr.vx)||1}); pr.t=0; break; } }
     if(pr.t>0)for(const b of barrels){ if(!b.dead&&Math.abs(b.x-pr.x)<20&&Math.abs(b.y-pr.y)<16){
       b.hp-=WEAPONS[pr.type]?.dmg||10; addParticles(b.x,b.y,10); pr.t=0;
       if(b.hp<=0){ b.dead=true; G.score+=150; addParticles(b.x,b.y,22); SFX.heavy();
@@ -2053,8 +2056,8 @@ function updateHud(){
   // bottom boss HP bar hidden while story dialogue is up (name must not bleed through the box)
   $('boss-bar-wrap').style.display=(boss&&!dialogueActive())?'block':'none';
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
-  if(G.pendingWaveMsg&&!dialogueActive()){ showMsg(G.pendingWaveMsg,1.1); G.pendingWaveMsg=null; }
-  if(G.msgT>0){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
+  if(G.pendingWaveMsg&&G.mode==='play'&&!dialogueActive()){ showMsg(G.pendingWaveMsg,1.1); G.pendingWaveMsg=null; }
+  if(G.msgT>0&&G.mode==='play'&&!G.paused&&!dialogueActive()){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
     $('debug').style.display='block';
     $('debug').textContent=`FPS ${G.fps.toFixed(0)}  JS ${G.jsMs.toFixed(2)}ms  DRAW ${renderer.info.render.calls}\nFIRST FRAME ${G.firstFrameMs.toFixed(0)}ms  STAGE ${G.stage+1} WAVE ${G.wave+1} MUSUH ${enemies.filter(e=>!e.dead).length}`;
@@ -2115,7 +2118,7 @@ let essentialDone=false;
 {
   const cssImg=src=>new Promise(res=>{
     if(!src||typeof Image==='undefined')return res(false);
-    const img=new Image(); img.onload=()=>res(true); img.onerror=()=>res(false); img.src=src;
+    const img=new Image(); let done=false; const fin=v=>{if(!done){done=true;res(v);}}; img.onload=()=>fin(true); img.onerror=()=>fin(false); setTimeout(()=>fin(false),8000); img.src=src;
   });
   const jobs=[
     ()=>bgLazy[0].ensure(),
