@@ -261,3 +261,16 @@ body.dialogue-on #pause-btn{display:none!important}
   .tbtn.small{width:42px;height:42px}
 }
 html,body{touch-action:none;overscroll-behavior:none}
+
+/* v86: landscape phone touch controls above stage, compact + translucent */
+body.touch #touch-ui{z-index:45}
+#message.cut-label{font-size:1.05em;top:11%;letter-spacing:.18em}
+@media (orientation:landscape) and (max-height:500px){
+  body.touch #touch-ui{padding:4px 10px calc(4px + env(safe-area-inset-bottom))}
+  #dpad{width:118px;height:118px}
+  #dpad .tbtn{width:42px;height:42px}
+  .dup{left:38px}.ddown{left:38px}.dleft{top:38px}.dright{top:38px}
+  #abtns{grid-template-columns:repeat(3,46px);gap:6px}
+  .tbtn{width:46px;height:46px;font-size:10px;background:rgba(18,18,28,.42)}
+  .tbtn.big{width:52px;height:52px}
+}

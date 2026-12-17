@@ -46,7 +46,7 @@ let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'').replace(/^const MUSIC_FILES=.*$/m,'');
 const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
 code = storyCode + '\nconst MUSIC_FILES={};\n' + code;
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",sheetIbu="",sheetRara="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",portIbu="",portRara="",armedSpike="",armedCobra="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",sheetIbu="",sheetRara="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",portIbu="",portRara="",armedSpike="",armedCobra="",armedGorate="",armedBruno="",armedWarden="",armedCutter="",armedLandlord="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -425,7 +425,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(game.MUSIC_TRACKS.length===5 && game.MUSIC_BOSS==='boss','5 stage music files + boss music file');
   game.selectHero('kai'); game.startGame(); frames(3); game.showScene('intro',null,0); frames(2);
   assert(game.dialogueActive(),'v63 intro dialogue opens');
-  assert(sandbox.document.getElementById('dlg-en').textContent.length>5,'EN subtitle shown');
+  game.advanceDialogue(); assert(sandbox.document.getElementById('dlg-en').textContent.length>5,'v86 EN subtitle synced, full after line completes');
   game.skipDialogue(); frames(3);
   // boss scene dialogue
   game.spawnBoss(); frames(2);
@@ -631,7 +631,7 @@ console.log('ALL SIM TESTS PASSED');
   frames(30,['KeyV']);
   assert(game.player.state==='block','v75 holding V keeps block state, got '+game.player.state);
   const hp0=game.player.hp; game.player.iframes=0; game.hurtPlayer(20,game.player.x+10);
-  assert(game.player.hp===hp0-3,'v75 block chips 20->3 dmg, hp '+hp0+'->'+game.player.hp);
+  assert(game.player.hp===hp0-5,'v86 block chips 20->5 dmg, hp '+hp0+'->'+game.player.hp);
   frames(5);
   // kick while armed: leg kick, weapon kept, no durability wear
   game.player.weapon='bat'; game.player.weaponDur=7; game.player.atkCd=0; game.player.state='idle'; game.player.t=0;
@@ -852,4 +852,18 @@ assert(game.VOICE_BLIP.ibu&&game.VOICE_BLIP.rara&&game.VOICE_BLIP.ibu[0]!==game.
   assert(main.includes('inputBuffer'),'v84 input buffering present');
   assert(main.includes('releasePointerCapture'),'v84 touch dpad slide fixed');
   console.log('ok - v84 total audit asserts');
+}
+
+// v86 boss difficulty + armed boss sheets
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(main.includes("cutter:armedCutter,landlord:armedLandlord"),'v86 cutter+landlord dedicated armed sheets wired');
+  assert(main.includes('poiseMax')&&main.includes('PERTAHANAN'),'v86 boss poise anti-stunlock');
+  assert(main.includes("atkKind='phantom'")&&main.includes("atkKind='rush'")&&main.includes("atkKind='slam'"),'v86 boss specials phantom/rush/slam');
+  assert(main.includes('rematch'),'v86 repeat bosses scaled');
+  for(const f of ['cutter','landlord']){
+    const b=fs.readFileSync(new URL('../src/assets/armed/'+f+'.png',import.meta.url));
+    assert(b.readUInt32BE(16)===1024&&b.readUInt32BE(20)===256,'v86 armed '+f+' 1024x256 sheet');
+  }
+  console.log('ok - v86 boss asserts');
 }

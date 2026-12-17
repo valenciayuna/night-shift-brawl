@@ -34,7 +34,7 @@ bata, kaleng soda, peti — semua ada durability-nya, berkurang hanya saat
 serangan kena. Makanan dan medkit memulihkan HP.
 
 Musuh: Spike (tongkat), Cobra (kunci inggris, cepat), Gorate (rantai,
-tank), Vex (katana), Bruno (kunci inggris, tank). Boss: Warden, Cutter,
+tank), Cutter (katana), Bruno (kunci inggris, tank). Boss: Warden, Cutter,
 The Landlord.
 
 ## Teknis
@@ -58,6 +58,6 @@ Playtest: https://valenciayuna.github.io/night-shift-brawl/
 
 ## Story, voice blips & music
 
-- Animated cinematic dialogue (letterbox, living portraits: bob/blink/talking mouth/expressions) at every stage intro, mid-stage, boss intro, stage clear, and ending — separate Kai and Vex storylines.
+- Animated cinematic dialogue (letterbox, living portraits: bob/expressions) at every stage intro, mid-stage, boss intro, stage clear, and ending — separate Kai and Vex storylines.
 - 94 dialogue lines with Indonesian text and English subtitle below; each character speaks in small retro voice blips (distinct pitch/timbre per character) synced to the typewriter. **M** mutes all sound.
 - Generated instrumental OGG music loops per stage (rooftop/alley/warehouse/station/dojo) plus an intense boss loop, ducked under dialogue. Regenerate with `python3 scripts/generate-music.py`.

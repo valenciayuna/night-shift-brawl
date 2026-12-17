@@ -65,6 +65,8 @@ import armedCobra from './assets/armed/cobra.webp';
 import armedGorate from './assets/armed/gorate.webp';
 import armedBruno from './assets/armed/bruno.webp';
 import armedWarden from './assets/armed/warden.webp';
+import armedCutter from './assets/armed/cutter.webp';
+import armedLandlord from './assets/armed/landlord.webp';
 import armedRunKai from './assets/armed-run/kai.webp';
 import armedRunSpike from './assets/armed-run/spike.webp';
 import armedRunCobra from './assets/armed-run/cobra.webp';
@@ -541,7 +543,7 @@ for(const [src,heroKind] of [[kaiWeaponsB,'kai'],[kaiWeaponsA,'kai'],[kaiWeapons
     kaiWeaponPool.push({mesh,tex,mat,kind:heroKind,sheet:(src===kaiWeaponsB||src===vexWeaponsB)?'b':(src===kaiWeaponsA||src===vexWeaponsA)?'a':'c'});
   } }
 let kaiWeaponIdx=0;
-const ARMED_SRC={spike:armedSpike,cobra:armedCobra,gorate:armedGorate,bruno:armedBruno,warden:armedWarden}; // v85: no enemy Vex anywhere
+const ARMED_SRC={spike:armedSpike,cobra:armedCobra,gorate:armedGorate,bruno:armedBruno,warden:armedWarden,cutter:armedCutter,landlord:armedLandlord}; // v86: every boss has a dedicated armed sheet; no enemy Vex
 const armedPools={}, armedTex={};
 for(const [kind,src] of Object.entries(ARMED_SRC)){
   const base=lazyTexture(src,'armed',1024,256); armedTex[kind]=base;
@@ -605,7 +607,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     if(spr.mesh.rotation)spr.mesh.rotation.z=0;
     spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
-    if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
+    if(flash>0)spr.mat.color.setScalar(3.2);else if(kind==='warden')spr.mat.color.setRGB(1.45,1.5,1.65);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
   if(hero&&(kind==='kai'||kind==='vex')&&(pose==='swing'||pose==='idle0')&&weapon in WEAPON_ROW){
@@ -638,7 +640,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     if(spr.mesh.rotation)spr.mesh.rotation.z=rot;
     spr.mesh.position.set(x-G.camX+ox,y+z+h*HS/2-9+oy,clamp(y/40,-1,2));
     spr.mesh.renderOrder=151; // hero weapon in front of every enemy
-    if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
+    if(flash>0)spr.mat.color.setScalar(3.2);else if(kind==='warden')spr.mat.color.setRGB(1.45,1.5,1.65);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     charIdxByKind[kind]=(charIdxByKind[kind]||0)+1;
     return;
   }
@@ -662,7 +664,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     if(spr.mesh.rotation)spr.mesh.rotation.z=face*0.05*(1-te);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
-    if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
+    if(flash>0)spr.mat.color.setScalar(3.2);else if(kind==='warden')spr.mat.color.setRGB(1.45,1.5,1.65);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
     return;
   }
   const pool=charPools[kind]; if(!pool)return;
@@ -678,7 +680,7 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
   if(spr.mesh.rotation)spr.mesh.rotation.z=face*0.05*(1-te2);
   spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
   spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
-  if(flash>0)spr.mat.color.setScalar(3.2);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
+  if(flash>0)spr.mat.color.setScalar(3.2);else if(kind==='warden')spr.mat.color.setRGB(1.45,1.5,1.65);else if(hero&&kind==='vex')spr.mat.color.setRGB(1.3,.72,1.2);else spr.mat.color.setScalar(1);
 }
 // grounded prop sprites (AI-generated, alpha)
 const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chain:propChain,
@@ -832,7 +834,7 @@ function bgTexture(kind, layer){
 }
 const BG_IMAGES=[bgRooftop,bgAlley,bgWarehouse,bgSubway,bgDojo];
 const BG_DIMS=[[1600,900],[1600,800],[1600,900],[1600,900],[1600,900]];
-const bgLazy=BG_IMAGES.map((src,i)=>{ const l=lazyTexture(src,'bg',...BG_DIMS[i]); l.base.wrapS=THREE.RepeatWrapping; return l; });
+const bgLazy=BG_IMAGES.map((src,i)=>{ const l=lazyTexture(src,'bg',...BG_DIMS[i]); l.base.wrapS=THREE.RepeatWrapping; l.base.repeat.set(2,1); return l; }); // v86: 640-wide plane tiles 16:9 art twice, no horizontal stretch
 const bgImageTex=bgLazy.map(l=>l.base);
 function setPortrait(el,kind){
   if(!el||!el.dataset||el.dataset.kind===kind)return;
@@ -1068,9 +1070,9 @@ const TYPES={
   cobra:{name:'COBRA',hp:34,speed:62,dmg:6,score:150,scale:.96,range:28,windup:.28,cd:1.1,weapon:'wrench'},
   gorate:{name:'GORATE',hp:95,speed:24,dmg:14,score:300,scale:1.18,range:34,windup:.7,cd:1.9,weapon:'chain',heavy:true},
   bruno:{name:'BRUNO',hp:120,speed:27,dmg:15,score:350,scale:1.22,range:36,windup:.62,cd:1.8,weapon:'wrench',heavy:true},
-  warden:{name:'WARDEN',hp:260,speed:36,dmg:16,score:1500,scale:1.35,range:40,windup:.5,cd:1.3,weapon:'crowbar',boss:true,heavy:true},
-  cutter:{name:'CUTTER',hp:230,speed:74,dmg:12,score:2000,scale:1.12,range:34,windup:.3,cd:.95,weapon:'katana',boss:true},
-  landlord:{name:'THE LANDLORD',hp:380,speed:22,dmg:20,score:3000,scale:1.55,range:46,windup:.8,cd:1.7,weapon:'bat',boss:true,heavy:true}
+  warden:{name:'WARDEN',hp:340,speed:40,dmg:18,score:1500,scale:1.35,range:42,windup:.52,cd:1.05,weapon:'crowbar',boss:true,heavy:true,poise:58},
+  cutter:{name:'CUTTER',hp:300,speed:82,dmg:14,score:2000,scale:1.12,range:36,windup:.38,cd:.8,weapon:'katana',boss:true,poise:40},
+  landlord:{name:'THE LANDLORD',hp:500,speed:27,dmg:23,score:3000,scale:1.55,range:48,windup:.72,cd:1.35,weapon:'bat',boss:true,heavy:true,poise:82}
 };
 const STAGES=[
   {name:'STAGE 1 — ATAP', bg:0, length:1500, boss:'warden',
@@ -1089,7 +1091,7 @@ const WEAPONS={
   pipe:{name:'PIPA',dmg:12,range:40,dur:8,knock:70,cd:.28,stunned:.9},
   crate:{name:'PETI',dmg:20,range:200,dur:1,knock:180,cd:.4,thrown:true},
   chain:{name:'RANTAI',dmg:13,range:52,dur:6,knock:110,cd:.36},
-  katana:{name:'KATANA',dmg:22,range:48,dur:5,knock:90,cd:.3},
+  katana:{name:'KATANA',dmg:18,range:48,dur:5,knock:90,cd:.34}, // v86: was 2x DPS outlier
   bottle:{name:'BOTOL',dmg:14,range:36,dur:2,knock:80,cd:.26,stunned:.6},
   wrench:{name:'KUNCI INGGRIS',dmg:15,range:38,dur:8,knock:120,cd:.34},
   crowbar:{name:'LINGGIS',dmg:17,range:44,dur:7,knock:140,cd:.38},
@@ -1106,16 +1108,17 @@ const G={
 };
 const HEROES={
   kai:{name:'KAI',maxHp:100,speed:104,dmgMul:1,cdMul:1},
-  vex:{name:'VEX',maxHp:85,speed:134,dmgMul:.75,cdMul:.85}
+  vex:{name:'VEX',maxHp:85,speed:134,dmgMul:.82,cdMul:.82}
 };
 const player={kind:'kai',x:70,y:44,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:100,maxHp:100,face:1,state:'idle',t:0,
-  combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false,spHit1:false,spHit2:false};
+  combo:0,comboT:0,atkCd:0,dashCd:0,iframes:0,flash:0,weapon:null,weaponDur:0,grabbed:null,walkT:0,dead:false,spHit1:false,spHit2:false,guard:100};
 let enemies=[], drops=[], projectiles=[], sparks=[], particles=[], barrels=[];
 const LANE_MIN=26,LANE_MAX=52; // floor only: feet y-9<=43, ring y-2<=50, below parapet face on every stage bg
 const sprPool=[]; for(let i=0;i<36;i++) sprPool.push(makeSprite());
 const shadowPool=[]; for(let i=0;i<20;i++){ const s=makeSprite(34,42); setFrame(s,'shadow'); shadowPool.push(s); }
 
-function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=Math.min(dur,1.2); }
+function showMsg(text,dur=1.4){ const m=$('message'); m.textContent=text; m.style.opacity=1; G.msgT=Math.min(dur,1.2);
+  if(m.classList)m.classList.toggle('cut-label',G.mode==='cutscene'); } // scene captions small, fight banners big
 function addSpark(x,y,z=26){ sparks.push({x,y,z,t:.12}); }
 function addParticles(x,y,n=8,col=null){ for(let i=0;i<n;i++) particles.push({x,y,z:rand(14,32),vx:rand(-45,45),vy:rand(-8,8),vz:rand(0,42),t:rand(.15,.32),col}); }
 function findSpawnSpot(x,y){
@@ -1138,7 +1141,7 @@ function spawnEnemy(type,x,y){
   const e={kind:type,type,x,y,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:d.hp,maxHp:d.hp,face:-1,
     slotSide:d.boss?1:(slotIdx%2===0?1:-1), slotLane:d.boss?0:[-10,8,-4,11,-11,5][slotIdx%6],
     state:'enter',t:0,atkCd:rand(1,1.9),flash:0,iframes:0,stunned:0,downT:0,walkT:rand(0,9),
-    weapon:{spike:'bat',cobra:'wrench',gorate:'chain',bruno:'wrench',warden:'crowbar',cutter:'katana',landlord:'bat'}[type]||'bat',hasWeapon:true,phase:1,minionsCalled:false,token:false,dead:false,hitDone:false};
+    weapon:{spike:'bat',cobra:'wrench',gorate:'chain',bruno:'wrench',warden:'crowbar',cutter:'katana',landlord:'bat'}[type]||'bat',hasWeapon:true,phase:1,minionsCalled:false,token:false,dead:false,hitDone:false,poise:0,poiseMax:d.poise||0,specialCd:2.2,atkKind:'normal',comboLeft:0,blockCd:0};
   enemies.push(e); return e;
 }
 function spawnWave(){
@@ -1161,6 +1164,10 @@ function spawnBoss(){
   const st=STAGES[G.stage];
   G.bossSpawned=true; G.gateX=st.length-60;
   const b=spawnEnemy(st.boss, Math.min(player.x+150,G.camX+255,st.length-70), 46);
+  // repeat bosses return stronger: stage3 Warden / stage4 Cutter are
+  // rematches, not the same easy fight with a new background
+  const rematch=(G.stage===2||G.stage===3)?1.35:1; // final Landlord already tuned, no double-scale
+  if(rematch>1){ b.maxHp=b.hp=Math.round(b.maxHp*rematch); b.poiseMax=Math.round(b.poiseMax*1.25); b.dmgMul=1.18; }
   b.state='bossintro'; b.t=.45;
   $('boss-card-name').textContent=TYPES[st.boss].name;
   $('boss-card').style.display='flex'; G.bossCardT=1.2; SFX.boss();
@@ -1225,6 +1232,11 @@ function endDialogue(){
   dlgSpeakerKind=null;
   const cb=dlgOnEnd; dlgOnEnd=null; if(cb)cb();
 }
+function setDlgPortrait(kind){ const el=$('dlg-portrait'); if(!el)return;
+  el.style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
+  // Ibu/Rara portraits are transparent with a small face bbox: zoom in
+  const fam=(kind==='ibu'||kind==='rara');
+  el.style.backgroundSize=fam?'240%':'cover'; el.style.backgroundPosition=fam?'50% 0%':'center top'; }
 function renderDialogue(){
   const line=dlgLines[dlgIdx]; if(!line)return;
   dlgShownAt=performance.now(); // per-line guard: fight tap mash cannot skip story
@@ -1234,9 +1246,9 @@ function renderDialogue(){
   d.style.display='flex';
   if(d.classList){ d.className='expr-'+(expr||'idle')+' speaking'; }
   d.style.animation='none'; void d.offsetWidth; d.style.animation='';
-  $('dlg-portrait').style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
+  setDlgPortrait(kind);
   $('dlg-name').textContent=name;
-  const enEl=$('dlg-en'); if(enEl)enEl.textContent=en||'';
+  const enEl=$('dlg-en'); if(enEl)enEl.textContent='';
   dlgChars=0; $('dlg-text').textContent='';
   if(dlgTimer)clearInterval(dlgTimer);
   dlgTimer=setInterval(()=>{
@@ -1244,6 +1256,7 @@ function renderDialogue(){
     dlgChars++;
     if(dlgChars%3===0&&!/\s/.test(text[dlgChars-1]||''))voiceBlip(kind,expr);
     $('dlg-text').textContent=text.slice(0,dlgChars);
+    if(enEl)enEl.textContent=(en||'').slice(0,Math.ceil((en||'').length*dlgChars/Math.max(1,text.length))); // EN reveals with ID typewriter, no spoiler
     if(dlgChars>=text.length){ clearInterval(dlgTimer); dlgTimer=null;
       if(d.classList)d.classList.remove('speaking'); }
   },18);
@@ -1253,7 +1266,7 @@ function advanceDialogue(){
   if(performance.now()-dlgGuardAt<450)return;
   const text=dlgLines[dlgIdx][2];
   if(dlgChars<text.length){ dlgGuardAt=performance.now();
-    stopBlips(); dlgChars=text.length; $('dlg-text').textContent=text;
+    stopBlips(); dlgChars=text.length; $('dlg-text').textContent=text; const _en=$('dlg-en'); if(_en)_en.textContent=dlgLines[dlgIdx][3]||'';
     if(dlgTimer){ clearInterval(dlgTimer); dlgTimer=null; }
     const d=$('dialogue'); if(d&&d.classList)d.classList.remove('speaking');
     return;
@@ -1458,9 +1471,9 @@ function renderCutShot(){
   else d.style.display='flex';
   if(d.classList)d.className='expr-'+((line&&line[4])||'idle')+' speaking';
   const kind=line?line[0]:player.kind;
-  $('dlg-portrait').style.backgroundImage=`url(${PORTRAITS[kind]||portKai})`;
+  setDlgPortrait(kind);
   $('dlg-name').textContent=line?line[1]:''; if(line&&shot.label)showMsg(shot.label,1.6);
-  const enEl=$('dlg-en'); if(enEl)enEl.textContent=line?(line[3]||''):'';
+  const enEl=$('dlg-en'); if(enEl)enEl.textContent='';
   const next=$('dlg-next'); if(next)next.textContent='TAP / ENTER — LANJUT ▸';
   const text=line?line[2]:'';
   let chars=0; cutChars=0; $('dlg-text').textContent='';
@@ -1470,6 +1483,7 @@ function renderCutShot(){
     chars++; cutChars=chars;
     if(line&&chars%3===0&&!/\s/.test(text[chars-1]||''))voiceBlip(kind,line[4]);
     $('dlg-text').textContent=text.slice(0,chars);
+    if(enEl&&line)enEl.textContent=(line[3]||'').slice(0,Math.ceil((line[3]||'').length*chars/Math.max(1,text.length)));
     if(chars>=text.length){ clearInterval(cutTimer); cutTimer=null;
       if(d.classList)d.classList.remove('speaking'); }
   },18);
@@ -1636,7 +1650,14 @@ function hurtEnemy(e,dmg,knock,opts={}){
   if(!opts.launch&&(e.type==='cobra'||e.type==='gorate')&&['chase','walk','idle'].includes(e.state)&&Math.random()<.22){
     e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); SFX.block(); showMsg('DIBLOCK!',.4); return 'blocked';
   }
-  e.hp-=dmg; e.flash=.09; e.token=false; addSpark(e.x-dir*14,e.y,30); addParticles(e.x-dir*10,e.y,opts.heavyHit?14:7);
+  // v86 boss guard: enraged bosses sometimes block light hits (never
+  // heavy/SP/launch), then counter — mashing one button stops working
+  if(TYPES[e.type].boss&&e.phase>=2&&!opts.heavyHit&&!opts.launch&&e.blockCd<=0&&['chase','walk','idle','recover'].includes(e.state)&&Math.random()<.3){
+    e.hp=Math.max(1,e.hp-1); e.blockCd=2.4; e.atkCd=Math.min(e.atkCd,.28); e.face=player.x>=e.x?1:-1;
+    addSpark(e.x-dir*16,e.y,34); SFX.block(); showMsg('DIBLOCK BOSS!',.5); return 'blocked';
+  }
+  e.hp-=dmg; e.flash=.09; if(!TYPES[e.type].boss)e.token=false;
+  addSpark(e.x-dir*14,e.y,30); addParticles(e.x-dir*10,e.y,opts.heavyHit?14:7);
   G.score+=10; G.lastGain=10; // small score every landed hit; KO adds the big type bonus below
   G.hits++; G.hitsT=2.2; if(player.state!=='special')G.meter=clamp(G.meter+(opts.heavyHit?7:4),0,100);
   const heavy=TYPES[e.type].heavy;
@@ -1645,6 +1666,27 @@ function hurtEnemy(e,dmg,knock,opts={}){
     G.score+=TYPES[e.type].score; G.lastGain=TYPES[e.type].score; SFX.down();
     if(e.hasWeapon&&e.weapon){ dropWeapon(e.weapon,e.x,e.y); e.hasWeapon=false; }
     G.hitStop=Math.max(G.hitStop,.09); G.shake=Math.min(1,G.shake+.45);
+    return true;
+  }
+  if(TYPES[e.type].boss){
+    // v86 poise: bosses take full damage but are NOT interrupted by every
+    // hit (that made them stunlock punching bags). Poise damage builds;
+    // breaking it downs the boss and opens a real punish window.
+    e.poise=(e.poise||0)+dmg*(opts.heavyHit?1.7:1)*(opts.launch?1.35:1);
+    if(opts.stunned)e.poise+=18;
+    if(e.poise>=(e.poiseMax||50)){
+      e.poise=0; e.poiseMax=Math.round((e.poiseMax||50)*1.18); e.token=false; e.comboLeft=0;
+      e.state='down'; e.downT=1.05; e.vx=knock*.8*dir; e.vz=70; e.stunned=0;
+      if(e.hasWeapon&&e.weapon&&Math.random()<.65){ dropWeapon(e.weapon,e.x,e.y); e.hasWeapon=false; }
+      showMsg('PERTAHANAN '+TYPES[e.type].name+' PATAH!',1); SFX.heavy();
+      G.hitStop=Math.max(G.hitStop,.1); G.shake=Math.min(1,G.shake+.55);
+    } else {
+      e.vx+=knock*.05*dir; // armored: shrug, keep the telegraphed attack coming
+      if(opts.stunned)e.stunned=Math.max(e.stunned,Math.min(opts.stunned,.3));
+    }
+    G.hitStop=Math.max(G.hitStop,opts.heavyHit?.07:.04);
+    G.shake=Math.min(1,G.shake+(opts.heavyHit?.35:.15));
+    SFX[opts.weaponHit?'weapon':opts.kickHit?'kick':opts.heavyHit?'heavy':'punch']();
     return true;
   }
   if(opts.stunned) e.stunned=Math.max(e.stunned,opts.stunned);
@@ -1660,7 +1702,11 @@ function hurtEnemy(e,dmg,knock,opts={}){
 }
 function hurtPlayer(dmg,fromX){
   if(player.iframes>0||player.dead||G.mode!=='play') return;
-  if(player.state==='block'){ player.hp-=Math.max(1,Math.round(dmg*.15)); player.iframes=Math.max(player.iframes,.35); // one slam = one chip
+  if(player.state==='block'){ player.guard=(player.guard??100)-dmg*1.6; // v86 guard meter: holding block forever breaks
+    if(player.guard<=0){ player.guard=45; player.state='hurt'; player.t=.5; player.hp-=Math.round(dmg*.6);
+      player.iframes=.8; showMsg('GUARD PATAH!',.9); SFX.heavy(); addParticles(player.x,player.y,16);
+      if(player.hp>0)return; }
+    player.hp-=Math.max(1,Math.round(dmg*.25)); player.iframes=Math.max(player.iframes,.35); // one slam = one chip
     player.x+=(player.x<fromX?-1:1)*7; addSpark(player.x,player.y,30); addParticles(player.x,player.y,6);
     SFX.block();
     if(player.hp>0)return; // chip damage can kill: fall through to death below
@@ -1772,6 +1818,7 @@ function updatePlayer(dt){
   const p=player;
   for(const k in inputBuffer)inputBuffer[k]-=dt;
   p.atkCd-=dt; p.comboT-=dt; p.iframes-=dt; p.flash-=dt; p.t-=dt; p.dashCd-=dt;
+  if(p.state!=='block')p.guard=Math.min(100,(p.guard??100)+dt*16);
   if(p.comboT<=0) p.combo=0;
   const busy=['punch1','punch2','punch3','kick','swing','grab','pickup','throw','hurt','dash','special'].includes(p.state)&&p.t>0;
   const blocking=(keys.KeyV||keys.KeyO)&&p.z<=0&&!p.dead&&!busy;
@@ -1845,18 +1892,24 @@ function updatePlayer(dt){
 function enemyStrike(e){
   const d=TYPES[e.type];
   const dx=(player.x-e.x)*e.face;
-  const range=d.range+(e.hasWeapon?10:0);
-  if(dx>-10&&dx<range&&Math.abs(player.y-e.y)<15&&player.z<22){ // jump apex ~28 clears ground strikes
-    hurtPlayer(d.dmg+(e.hasWeapon?2:0),e.x);
-  } else SFX.whiff();
-  if(e.type==='landlord'&&e.phase>=2){ // slam shockwave
-    G.shake=Math.min(1,G.shake+.7); addSpark(e.x+e.face*34,e.y,6);
-    if(Math.abs(player.x-e.x)<64&&Math.abs(player.y-e.y)<20&&player.z<10) hurtPlayer(10,e.x);
+  const kind=e.atkKind||'normal';
+  const range=(kind==='rush'?54:kind==='slam'?58:d.range)+(e.hasWeapon?10:0);
+  const dmgMul=(e.dmgMul||1)*(kind==='slam'?1.15:kind==='rush'?1.1:kind==='phantom'?1.1:1);
+  if(kind==='slam'){
+    G.shake=Math.min(1,G.shake+.85); addSpark(e.x+e.face*38,e.y,6); addParticles(e.x+e.face*38,e.y,22); SFX.heavy();
+    // ground shockwave: jump (z>=10) or leave the lane to avoid — telegraphed .8s
+    if(Math.abs(player.x-e.x)<76&&Math.abs(player.y-e.y)<21&&player.z<10)
+      hurtPlayer(Math.round(d.dmg*dmgMul),e.x);
+    return;
   }
+  if(dx>-12&&dx<range&&Math.abs(player.y-e.y)<16&&player.z<22){ // jump apex ~28 clears ground strikes
+    hurtPlayer(Math.round((d.dmg+(e.hasWeapon?2:0))*dmgMul),e.x);
+  } else SFX.whiff();
 }
 function updateEnemy(e,dt){
   const d=TYPES[e.type];
-  e.flash-=dt; e.atkCd-=dt; e.t-=dt; e.iframes-=dt;
+  e.flash-=dt; e.atkCd-=dt; e.t-=dt; e.iframes-=dt; e.specialCd=(e.specialCd||0)-dt; e.blockCd=(e.blockCd||0)-dt;
+  if(e.poise>0&&e.state!=='down')e.poise=Math.max(0,e.poise-dt*7); // poise regens slowly: sustained pressure breaks it, one poke does not
   // walkT advances only while actually moving (below), so the stride
   // phase never jumps when an enemy resumes from idle/windup/hurt
   if(e.z>0||e.vz>0){ e.z+=e.vz*dt; e.vz-=980*dt; if(e.z<=0){e.z=0;e.vz=0;} }
@@ -1876,10 +1929,17 @@ function updateEnemy(e,dt){
       if(e.stunned>0){ e.stunned-=dt; e.t=Math.max(e.t,.1); } // stun ticks HERE (was ~8x too long)
       if(e.t<=0&&e.stunned<=0)e.state='chase'; return;
     case 'windup':
-      e.face=player.x>=e.x?1:-1;
-      if(e.t<=0){ e.state='strike'; e.t=.16; enemyStrike(e); }
+      if(e.atkKind!=='rush')e.face=player.x>=e.x?1:-1; // rush locks direction: sidestep it
+      if(e.t<=0){ e.state='strike'; e.t=e.atkKind==='rush'?.26:.16; enemyStrike(e); }
       return;
-    case 'strike': if(e.t<=0){e.state='recover';e.t=e.type==='cobra'?.32:.55;e.token=false;} return;
+    case 'strike':
+      if(e.atkKind==='rush'){ e.x=clamp(e.x+e.face*285*dt,20,STAGES[G.stage].length-20); e.walkT+=dt*14; addParticles(e.x,e.y,1); }
+      if(e.atkKind==='phantom'){ e.x=clamp(e.x+e.face*190*dt,20,STAGES[G.stage].length-20); }
+      if(e.t<=0){
+        if(e.comboLeft>0){ e.comboLeft--; e.state='windup'; e.face=player.x>=e.x?1:-1;
+          e.t=e.type==='cutter'?.34:e.type==='landlord'?.62:.44; return; } // chained boss combo, still telegraphed
+        e.state='recover'; e.t=e.type==='cobra'?.32:TYPES[e.type].boss?.42:.55; e.token=false; e.atkKind='normal';
+      } return;
     case 'recover': { e.face=player.x>=e.x?1:-1;
       // cobra retreats after jabs
       if(e.type==='cobra'){ e.x-=e.face*70*dt; e.walkT+=dt*12; }
@@ -1893,7 +1953,9 @@ function updateEnemy(e,dt){
       if(e.phase===1&&frac<.66){ e.phase=2; if(e.hasWeapon){dropWeapon(e.weapon||'crowbar',e.x,e.y);e.hasWeapon=false;} showMsg('WARDEN MENGAMUK!',1.2); }
       if(e.phase===2&&frac<.33){ e.phase=3; if(!e.minionsCalled){e.minionsCalled=true;
         spawnEnemy('spike',e.x-120,36); spawnEnemy('spike',e.x+120,48); showMsg('WARDEN MEMANGGIL ANAK BUAH!',1.2);} }
-    } else if(frac<.5&&e.phase===1){ e.phase=2; showMsg(d.name+' MARAH!',1.1); }
+    } else if(frac<.5&&e.phase===1){ e.phase=2; e.poise=0; showMsg(d.name+' MARAH!',1.1);
+      if(e.type==='landlord'&&!e.minionsCalled){ e.minionsCalled=true;
+        spawnEnemy('bruno',e.x-130,36); showMsg('LANDLORD MEMANGGIL BRUNO!',1.2); } }
   }
   const dx=player.x-e.x, dy=player.y-e.y, adx=Math.abs(dx);
   e.face=dx>=0?1:-1;
@@ -1901,12 +1963,31 @@ function updateEnemy(e,dt){
   // approach INSIDE attack range (was range+10, so enemies stopped short and never attacked an idle player)
   const wantRange=e.type==='cobra'?d.range-2:d.range-4;
   let tx=player.x+(e.slotSide||1)*wantRange, ty=clamp(player.y+(e.slotLane||0),28,50);
+  // v86 boss specials — long telegraphs, locked directions, jump/sidestep
+  // answers exist for every one; difficulty comes from patterns, not speed
+  if(d.boss&&e.specialCd<=0&&e.atkCd<=0&&(e.token||attackers<2)){
+    if(e.type==='cutter'&&adx>64&&adx<205){
+      addSpark(e.x,e.y,34); addParticles(e.x,e.y,16,0x9a4ae0);
+      e.x=clamp(player.x+(player.face||1)*52,24,STAGES[G.stage].length-24); e.y=player.y;
+      e.face=player.x>=e.x?1:-1; addSpark(e.x,e.y,34);
+      e.token=true; e.state='windup'; e.atkKind='phantom'; e.t=.5; e.comboLeft=e.phase>=2?1:0;
+      e.atkCd=1.15; e.specialCd=4.4; showMsg('PHANTOM SLASH!',.7); return;
+    }
+    if(e.type==='warden'&&adx>72&&adx<190&&Math.abs(dy)<17){
+      e.token=true; e.state='windup'; e.atkKind='rush'; e.t=.58; e.comboLeft=0;
+      e.atkCd=1.5; e.specialCd=4.8; showMsg('WARDEN RUSH!',.7); return;
+    }
+    if(e.type==='landlord'&&adx<82&&Math.abs(dy)<19){
+      e.token=true; e.state='windup'; e.atkKind='slam'; e.t=.8; e.comboLeft=e.phase>=2?1:0;
+      e.atkCd=1.8; e.specialCd=4.6; showMsg('LANDLORD SLAM — LOMPAT!',.8); return;
+    }
+  }
   if(adx<d.range+6&&Math.abs(dy)<16&&e.atkCd<=0&&(e.token||attackers<2)){
-    e.token=true; e.state='windup'; e.t=d.windup*(d.boss&&e.phase>=2?.72:1);
+    e.token=true; e.state='windup'; e.atkKind='normal';
+    e.t=d.windup*(d.boss&&e.phase>=2?.8:1);
+    e.comboLeft=d.boss?(e.type==='cutter'?(e.phase>=2?2:1):e.phase>=2?1:0):0;
     e.atkCd=d.cd*rand(.85,1.2); return;
   }
-  // cutter teleport-dash
-  if(e.type==='cutter'&&adx>120&&e.atkCd<=0){ addSpark(e.x,e.y,30); e.x=player.x-e.face*46; e.y=player.y; addSpark(e.x,e.y,30); e.atkCd=1.4; }
   // warden phase2 shoulder rush / landlord approach
   const speed=d.speed*(d.boss&&e.phase>=2?1.45:1)*(e.type==='cobra'&&adx<130?1.7:1)*(adx>130?2.2:adx>80?1.8:1); // hurry in from far, never stroll/stuck off-screen
   // steering: waypoint AROUND drum/prop — go to a point past it on the
@@ -2315,7 +2396,7 @@ function updateHud(){
   $('boss-bar-wrap').style.display=(boss&&!dialogueActive())?'block':'none';
   if(boss)$('boss-hp').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
   if(G.pendingWaveMsg&&G.mode==='play'&&!dialogueActive()){ showMsg(G.pendingWaveMsg,1.1); G.pendingWaveMsg=null; }
-  if(G.msgT>0&&G.mode==='play'&&!G.paused&&!dialogueActive()){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
+  if(G.msgT>0&&(G.mode==='play'||G.mode==='cutscene')&&!G.paused&&!dialogueActive()){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
     $('debug').style.display='block';
     $('debug').textContent=`FPS ${G.fps.toFixed(0)}  JS ${G.jsMs.toFixed(2)}ms  DRAW ${renderer.info.render.calls}\nFIRST FRAME ${G.firstFrameMs.toFixed(0)}ms  STAGE ${G.stage+1} WAVE ${G.wave+1} MUSUH ${enemies.filter(e=>!e.dead).length}`;
