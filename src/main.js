@@ -14,6 +14,8 @@ import sheetCutter from './assets/sprites/cutter.webp';
 import sheetLandlord from './assets/sprites/landlord.webp';
 import sheetVex from './assets/sprites/vex.webp';
 import sheetBruno from './assets/sprites/bruno.webp';
+import sheetIbu from './assets/sprites/ibu.webp';
+import sheetRara from './assets/sprites/rara.webp';
 import bgSubway from './assets/bg-subway.webp';
 import bgDojo from './assets/bg-dojo.webp';
 import propBarrel from './assets/props/barrel.webp';
@@ -56,9 +58,10 @@ import portBruno from './assets/portraits/bruno.webp';
 import portWarden from './assets/portraits/warden.webp';
 import portCutter from './assets/portraits/cutter.webp';
 import portLandlord from './assets/portraits/landlord.webp';
+import portIbu from './assets/portraits/ibu.webp';
+import portRara from './assets/portraits/rara.webp';
 import armedSpike from './assets/armed/spike.webp';
 import armedCobra from './assets/armed/cobra.webp';
-import armedVex from './assets/armed/vex.webp';
 import armedGorate from './assets/armed/gorate.webp';
 import armedBruno from './assets/armed/bruno.webp';
 import armedWarden from './assets/armed/warden.webp';
@@ -73,7 +76,7 @@ import armedRunCutter from './assets/armed-run/cutter.webp';
 import armedRunLandlord from './assets/armed-run/landlord.webp';
 import specialKai from './assets/special/kai.webp';
 import specialVex from './assets/special/vex.webp';
-const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,vex:portVex,bruno:portBruno,warden:portWarden,cutter:portCutter,landlord:portLandlord};
+const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,vex:portVex,bruno:portBruno,warden:portWarden,cutter:portCutter,landlord:portLandlord,ibu:portIbu,rara:portRara};
 
 // NIGHT SHIFT BRAWL — Three.js orthographic 320x180, programmatic pixel atlas.
 const BOOT = performance.now();
@@ -432,13 +435,17 @@ function setFrame(spr, name){
 
 // ---------- AI sprite sheets (4x4 poses, magenta-keyed) ----------
 const SHEET_SRC={kai:sheetKai,spike:sheetSpike,cobra:sheetCobra,gorate:sheetGorate,
-  warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord,vex:sheetVex,bruno:sheetBruno};
-const CHAR_H={kai:62,spike:63,cobra:61,gorate:72,warden:80,cutter:68,landlord:88,vex:63,bruno:70};
+  warden:sheetWarden,cutter:sheetCutter,landlord:sheetLandlord,vex:sheetVex,bruno:sheetBruno,ibu:sheetIbu,rara:sheetRara};
+const CHAR_H={kai:62,spike:63,cobra:61,gorate:72,warden:80,cutter:68,landlord:88,vex:63,bruno:70,ibu:58,rara:54};
 const sheetTex={};
 for(const [name,src] of Object.entries(SHEET_SRC)) sheetTex[name]=lazyTexture(src,'sheet',1024,1024);
 const POSE_CELL={punch1:3,punch2:4,punch3:5,kick:6,jump:7,hurt:8,down:9,windup:10,
   swing:11,block:12,dash:13,special:14,grab:15,throw:15};
 function poseCell(pose,kind){
+  if(kind==='ibu'||kind==='rara'){ // family sheets: walk row2, offer/wave/clap/hug cells
+    if(pose.startsWith('walk'))return 4+(+pose.slice(4)%4);
+    return {idle0:1,offer:2,wave:3,worried:kind==='ibu'?13:3,hurt:10,clap:11,hug:kind==='ibu'?14:12,hold:kind==='ibu'?12:13}[pose]??1;
+  }
   if(pose.startsWith('idle'))return 0;
   if(pose.startsWith('walk'))return [1,1,0,2,2,0][+pose.slice(4)%6];
   // defective generated cells never shown: cobra swing c11 rubber arm
@@ -534,7 +541,7 @@ for(const [src,heroKind] of [[kaiWeaponsB,'kai'],[kaiWeaponsA,'kai'],[kaiWeapons
     kaiWeaponPool.push({mesh,tex,mat,kind:heroKind,sheet:(src===kaiWeaponsB||src===vexWeaponsB)?'b':(src===kaiWeaponsA||src===vexWeaponsA)?'a':'c'});
   } }
 let kaiWeaponIdx=0;
-const ARMED_SRC={spike:armedSpike,cobra:armedCobra,vex:armedVex,gorate:armedGorate,bruno:armedBruno,warden:armedWarden};
+const ARMED_SRC={spike:armedSpike,cobra:armedCobra,gorate:armedGorate,bruno:armedBruno,warden:armedWarden}; // v85: no enemy Vex anywhere
 const armedPools={}, armedTex={};
 for(const [kind,src] of Object.entries(ARMED_SRC)){
   const base=lazyTexture(src,'armed',1024,256); armedTex[kind]=base;
@@ -1060,7 +1067,6 @@ const TYPES={
   spike:{name:'SPIKE',hp:42,speed:34,dmg:6,score:100,scale:1,range:30,windup:.55,cd:1.5,weapon:'bat'},
   cobra:{name:'COBRA',hp:34,speed:62,dmg:6,score:150,scale:.96,range:28,windup:.28,cd:1.1,weapon:'wrench'},
   gorate:{name:'GORATE',hp:95,speed:24,dmg:14,score:300,scale:1.18,range:34,windup:.7,cd:1.9,weapon:'chain',heavy:true},
-  vex:{name:'VEX',hp:48,speed:72,dmg:8,score:200,scale:.97,range:30,windup:.24,cd:1.0,weapon:'katana'},
   bruno:{name:'BRUNO',hp:120,speed:27,dmg:15,score:350,scale:1.22,range:36,windup:.62,cd:1.8,weapon:'wrench',heavy:true},
   warden:{name:'WARDEN',hp:260,speed:36,dmg:16,score:1500,scale:1.35,range:40,windup:.5,cd:1.3,weapon:'crowbar',boss:true,heavy:true},
   cutter:{name:'CUTTER',hp:230,speed:74,dmg:12,score:2000,scale:1.12,range:34,windup:.3,cd:.95,weapon:'katana',boss:true},
@@ -1125,13 +1131,14 @@ function findSpawnSpot(x,y){
   return [clamp(x,30,STAGES[G.stage].length-30),clamp(y,LANE_MIN,LANE_MAX)];
 }
 function spawnEnemy(type,x,y){
+  if(type==='vex'||!TYPES[type])type='cobra'; // v85 hard guard: Vex is hero-only, never an enemy
   const d=TYPES[type];
   [x,y]=findSpawnSpot(x,y??rand(32,50));
   const slotIdx=enemies.filter(o=>!o.dead).length;
   const e={kind:type,type,x,y,z:0,vx:0,vy:0,vz:0,mvx:0,mvy:0,hp:d.hp,maxHp:d.hp,face:-1,
     slotSide:d.boss?1:(slotIdx%2===0?1:-1), slotLane:d.boss?0:[-10,8,-4,11,-11,5][slotIdx%6],
     state:'enter',t:0,atkCd:rand(1,1.9),flash:0,iframes:0,stunned:0,downT:0,walkT:rand(0,9),
-    weapon:{spike:'bat',cobra:'wrench',vex:'katana',gorate:'chain',bruno:'wrench',warden:'crowbar',cutter:'katana',landlord:'bat'}[type]||'bat',hasWeapon:true,phase:1,minionsCalled:false,token:false,dead:false,hitDone:false};
+    weapon:{spike:'bat',cobra:'wrench',gorate:'chain',bruno:'wrench',warden:'crowbar',cutter:'katana',landlord:'bat'}[type]||'bat',hasWeapon:true,phase:1,minionsCalled:false,token:false,dead:false,hitDone:false};
   enemies.push(e); return e;
 }
 function spawnWave(){
@@ -1164,7 +1171,7 @@ function spawnBoss(){
 let dlgLines=[],dlgIdx=0,dlgChars=0,dlgTimer=null,dlgOnEnd=null,dlgSpeakerKind=null,dlgGuardAt=0;
 let audioUnlocked=false, dlgShownAt=0, blipCount=0, blipNodes=[];
 const VOICE_BLIP={kai:[520,'square'],vex:[740,'triangle'],spike:[300,'sawtooth'],cobra:[380,'square'],
-  gorate:[210,'sawtooth'],bruno:[190,'triangle'],warden:[240,'square'],cutter:[460,'triangle'],landlord:[168,'sawtooth']};
+  gorate:[210,'sawtooth'],bruno:[190,'triangle'],warden:[240,'square'],cutter:[460,'triangle'],landlord:[168,'sawtooth'],ibu:[430,'triangle'],rara:[880,'sine']};
 function unlockAudio(){ audioUnlocked=true;
   try{ audioCtx ??= new (window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==='suspended')audioCtx.resume(); updateMusic(); }catch(e){} }
@@ -1305,6 +1312,10 @@ function _atVal(v,frac,fallback){
 }
 function openingShots(hero){
   if(hero==='vex')return [
+    {bg:1,cam:[0,40],dur:4.8,label:'RUMAH — RARA MENUNGGU DI PINTU',
+     actors:[{k:'rara',x:235,y:44,face:-1,pose:'worried'},
+             {k:'vex',x:[60,150],y:44,face:1,pose:[[0,'walk0'],[.7,'idle0']],weapon:'katana'}],
+     line:['rara','RARA','Kak Vex... orang Lampu Padam datang lagi tadi. Aku takut.','Vex... the Blackout people came again today. I\u2019m scared.','sad']},
     {bg:0,cam:[70,10],dur:4.6,label:'SEBELUM TENGAH MALAM — ATAP WILAYAH LAMPU PADAM',
      actors:[{k:'vex',x:[215,185],y:44,face:-1,pose:'idle0',weapon:'katana'}],
      line:['vex','VEX','Dulu atap ini wilayahku. Aku yang jaga buat Lampu Padam.','This rooftop was my territory. I guarded it for the Blackout.','sad']},
@@ -1329,6 +1340,10 @@ function openingShots(hero){
      line:['spike','SPIKE','Pengkhianat berani balik ke atap kami?','The traitor dares come back to our rooftop?','smug']},
   ];
   return [
+    {bg:1,cam:[0,40],dur:4.8,label:'SEBELUM SHIFT — IBU MEMBERI BEKAL',
+     actors:[{k:'ibu',x:150,y:44,face:1,pose:'offer'},
+             {k:'kai',x:[235,215],y:44,face:-1,pose:'idle0',prop:'food',propFrom:.55}],
+     line:['ibu','IBU','Bekalnya, Kai. Nasi goreng, telurnya setengah matang. Hati-hati di jalan.','Your lunch, Kai. Fried rice, soft-boiled egg. Be careful out there.','happy']},
     {bg:1,cam:[0,55],dur:5.0,label:'23:47 — KAI, KURIR SHIFT MALAM, PAKET TERAKHIR',
      actors:[{k:'kai',x:[15,185],y:44,face:1,pose:[[0,'walk0'],[.78,'idle0']],prop:'box',propUntil:.78}],
      props:[{name:'crate',x:238,y:36},{name:'crate',x:262,y:34},{name:'barrel',x:222,y:33}],
@@ -1401,10 +1416,18 @@ function endingShots(hero){
   if(hero==='vex')return [{bg:1,cam:[60,0],dur:4.6,label:'BUKU UTANG PALSU TERBAKAR — RARA BEBAS',fx:'embers',
     actors:[{k:'vex',x:[190,110],y:44,face:-1,pose:[[0,'idle0'],[.4,'walk0']],weapon:'katana'}],
     props:[{name:'box',x:215,y:36}],
-    line:['vex','VEX','Pulang, Rara. Malam ini lampu rumah kita nyala terus.','I\u2019m coming home, Rara. Tonight our lights stay on.','happy']}];
+    line:['vex','VEX','Pulang, Rara. Malam ini lampu rumah kita nyala terus.','I\u2019m coming home, Rara. Tonight our lights stay on.','happy']},
+   {bg:1,cam:[0,30],dur:4.8,label:'RUMAH — RARA BEBAS',
+    actors:[{k:'rara',x:[245,205],y:44,face:-1,pose:[[0,'wave'],[.5,'hug']]},
+            {k:'vex',x:[70,155],y:44,face:1,pose:[[0,'walk0'],[.65,'idle0']]}],
+    line:['rara','RARA','Kak Vex pulang! Lampunya... lampunya nyala terus, Kak!','You\u2019re home! The lights... our lights stay on!','happy']}];
   return [{bg:1,cam:[60,0],dur:4.6,label:'BEKAL SAMPAI RUMAH — SHIFT SELESAI',
     actors:[{k:'kai',x:[210,105],y:44,face:-1,pose:'walk0',prop:'food'}],
-    line:['kai','KAI','Bekal sampai rumah. Shift selesai, Ibu. Aku pulang.','The bag made it home. Shift over, Mom. I\u2019m coming home.','happy']}];
+    line:['kai','KAI','Bekal sampai rumah. Shift selesai, Ibu. Aku pulang.','The bag made it home. Shift over, Mom. I\u2019m coming home.','happy']},
+   {bg:1,cam:[0,30],dur:4.8,label:'RUMAH — IBU MENUNGGU',
+    actors:[{k:'ibu',x:[245,205],y:44,face:-1,pose:[[0,'wave'],[.5,'hug']]},
+            {k:'kai',x:[70,155],y:44,face:1,pose:[[0,'walk0'],[.65,'idle0']],prop:'food'}],
+    line:['ibu','IBU','Pulang juga kamu. Ayo makan, telurnya masih setengah matang.','You made it home. Come eat, the egg is still soft-boiled.','happy']}];
 }
 function warmCutscene(shots){
   for(const s of shots){ if(bgLazy[s.bg])bgLazy[s.bg].ensure();
@@ -1876,7 +1899,7 @@ function updateEnemy(e,dt){
   e.face=dx>=0?1:-1;
   const attackers=enemies.filter(o=>o.token&&!o.dead).length;
   // approach INSIDE attack range (was range+10, so enemies stopped short and never attacked an idle player)
-  const wantRange=(e.type==='cobra'||e.type==='vex')?d.range-2:d.range-4;
+  const wantRange=e.type==='cobra'?d.range-2:d.range-4;
   let tx=player.x+(e.slotSide||1)*wantRange, ty=clamp(player.y+(e.slotLane||0),28,50);
   if(adx<d.range+6&&Math.abs(dy)<16&&e.atkCd<=0&&(e.token||attackers<2)){
     e.token=true; e.state='windup'; e.t=d.windup*(d.boss&&e.phase>=2?.72:1);

@@ -46,7 +46,7 @@ let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'').replace(/^const MUSIC_FILES=.*$/m,'');
 const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
 code = storyCode + '\nconst MUSIC_FILES={};\n' + code;
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",armedSpike="",armedCobra="",armedVex="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",sheetIbu="",sheetRara="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",portIbu="",portRara="",armedSpike="",armedCobra="",armedGorate="",armedBruno="",armedWarden="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -211,7 +211,7 @@ autoDlg=false; game.selectHero('vex'); game.startGame(); frames(5);
 assert(game.dialogueActive()||game.G.mode==='play','Vex stage 1 opens (v83 opening cutscene auto-skipped in sim)');
 holdCutscene=true; game.startGame(); frames(5); // v84 opening replays every run, consistent
 assert(game.cutsceneActive(),'Vex opening cutscene replays on restart');
-assert(sandbox.document.getElementById('dlg-name').textContent==='VEX','Vex cutscene speaker is VEX');
+assert(sandbox.document.getElementById('dlg-name').textContent==='RARA','Vex cutscene opens with Rara speaker');
 game.skipCutscene(); holdCutscene=false; frames(3);
 game.player.weapon='katana'; game.player.weaponDur=5; game.player.atkCd=0;
 game.playerAttack('punch');
@@ -781,7 +781,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(!fs.existsSync(new URL('../src/assets/dub',import.meta.url)),'v82 dub audio files deleted');
   assert(main.includes('VOICE_BLIP')&&main.includes('voiceBlip(kind,expr)'),'v82 per-character voice blips on typewriter');
   const pitches=new Set(Object.values(game.VOICE_BLIP).map(v=>v[0]));
-  assert(pitches.size===9,'v82 nine distinct character pitches');
+  assert(pitches.size===11,'v85 eleven distinct character pitches');
   assert(main.includes('stopBlips()'),'v82 blips stop on dialogue close/skip/mute');
   // story coherence anchors
   const all=JSON.stringify(game.SCENES);
@@ -841,6 +841,11 @@ console.log('ALL SIM TESTS PASSED');
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   const story=fs.readFileSync(new URL('../src/story.js',import.meta.url),'utf8');
   assert(!/'vex'/.test(main.split('const STAGES')[1].split('];')[0]),'v84 no Vex clone enemies in waves');
+assert(!/vex:\{name:'VEX',hp/.test(main)&&!/armed\/vex/.test(main),'v85 no enemy Vex type/armed sheet at all');
+assert(/type==='vex'\|\|!TYPES\[type\]\)type='cobra'/.test(main),'v85 spawn guard converts vex to cobra');
+assert(JSON.stringify(game.openingShots('kai')).includes('IBU')&&JSON.stringify(game.openingShots('vex')).includes('RARA'),'v85 Ibu/Rara in openings');
+assert(JSON.stringify(game.endingShots('kai')).includes('IBU')&&JSON.stringify(game.endingShots('vex')).includes('RARA'),'v85 Ibu/Rara in endings');
+assert(game.VOICE_BLIP.ibu&&game.VOICE_BLIP.rara&&game.VOICE_BLIP.ibu[0]!==game.VOICE_BLIP.rara[0],'v85 Ibu/Rara own blip pitch');
   assert(story.includes('di tangan Cutter'),'v84 debt book location consistent (Cutter)');
   assert(main.includes("G.mode==='cutscene')&&!G.paused"),'v84 cutscene music audible (ducked)');
   assert(main.includes('busyNow'),'v84 dash/pickup state not cancelled by movement');

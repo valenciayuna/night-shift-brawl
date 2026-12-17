@@ -1,0 +1,33 @@
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { createRequire } from 'node:module';
+const puppeteer = createRequire('/tmp/v80-tools/package.json')('puppeteer-core');
+const ROOT=new URL('../dist/',import.meta.url).pathname, OUT='/home/hatch/workspace/proactivity/v85';
+await mkdir(OUT,{recursive:true});
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.ogg':'audio/ogg'};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)); const errors=[];
+const browser=await puppeteer.launch({executablePath:'/opt/hatch/bin/hatch-chromium-sandbox',pipe:true,headless:true,args:['--no-sandbox','--disable-gpu-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+const page=await browser.newPage(); page.on('pageerror',e=>errors.push(String(e)));
+await page.emulate({viewport:{width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true},userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36'});
+await page.setRequestInterception(true);
+page.on('request',async req=>{try{let p=decodeURIComponent(new URL(req.url()).pathname); if(p==='/')p='/index.html';
+ await req.respond({status:200,contentType:MIME[extname(p)]||'application/octet-stream',body:await readFile(join(ROOT,p))});}catch{try{await req.respond({status:404,body:'nf'})}catch{}}});
+await page.goto('http://game.local/index.html',{waitUntil:'load',timeout:60000});
+for(let i=0;i<90;i++){await sleep(400); const st=await page.evaluate(()=>window.__game?__game.bootState():null).catch(()=>null); if(st&&st.essentialDone)break;}
+await page.tap('#start-btn').catch(()=>page.evaluate(()=>document.getElementById('start-btn')?.click()));
+await sleep(2200); await page.screenshot({path:OUT+'/ibu-opening.png'});
+let s=await page.evaluate(()=>({name:document.getElementById('dlg-name').textContent,info:__game.cutsceneInfo()}));
+console.log('ibu shot',JSON.stringify(s));
+await page.evaluate(()=>__game.skipCutscene()); await sleep(800);
+// Vex + wrench swing + spawn vex guard
+await page.evaluate(()=>{__game.selectHero('vex');__game.startGame();});
+await sleep(2200); await page.screenshot({path:OUT+'/rara-opening.png'});
+s=await page.evaluate(()=>({name:document.getElementById('dlg-name').textContent,info:__game.cutsceneInfo()}));
+console.log('rara shot',JSON.stringify(s));
+await page.evaluate(()=>__game.skipCutscene()); await sleep(600);
+const guard=await page.evaluate(()=>{const before=__game.enemies?.length; return {mode:__game.G.mode};});
+await page.evaluate(()=>{__game.player.weapon='wrench';__game.player.weaponDur=8;__game.player.state='idle';__game.playerAttack('punch');});
+await sleep(350); await page.screenshot({path:OUT+'/vex-wrench.png'});
+console.log('errors',errors.length,errors.slice(0,3));
+await browser.close();
