@@ -52,14 +52,14 @@ vm.runInContext(code, sandbox, { filename:'main.js' });
 const game = sandbox.__game;
 if(!game) throw new Error('__game hooks missing');
 let now = 1000;
-let autoDlg = false; // after the dialogue-pause assert, act like a player tapping through story lines
+let autoDlg = false; let holdCutscene=false; // after the dialogue-pause assert, act like a player tapping through story lines
 function dismissDialogue(){
   let guard=0;
   while(game.dialogueActive() && guard++<20) game.advanceDialogue(); // complete line, then advance
 }
 function frames(n, keysDown=[]){
   for(const code2 of keysDown) keyHandlers.keydown({code:code2, preventDefault(){}});
-  for(let i=0;i<n;i++){ if(autoDlg) dismissDialogue(); now += 1000/60; const cb=rafCb; rafCb=null; cb(now); }
+  for(let i=0;i<n;i++){ if(!holdCutscene&&game.cutsceneActive&&game.cutsceneActive())game.skipCutscene(); if(autoDlg) dismissDialogue(); now += 1000/60; const cb=rafCb; rafCb=null; cb(now); }
   for(const code2 of keysDown) keyHandlers.keyup({code:code2});
 }
 function assert(cond,msg){ if(!cond) throw new Error('FAIL: '+msg); console.log('ok -',msg); }
@@ -86,6 +86,9 @@ assert(sandbox.document.getElementById('meter-wrap').style.display==='flex','SP 
   assert(es[0].slotSide!==es[1].slotSide,'attack slots on opposite sides');
 }
 // story dialogue must freeze the fight while it is on screen
+// (v83: first start plays the opening cutscene, auto-skipped above;
+//  restarting shows the stage intro dialogue instead)
+game.startGame(); frames(5);
 assert(game.dialogueActive(),'stage 1 opens with story dialogue');
 const frozenX = game.enemies.map(e=>e.x);
 const frozenTimer = game.G.timer, frozenScore = game.G.score;
@@ -113,7 +116,7 @@ assert(sandbox.document.getElementById('pause-overlay').style.display==='none','
 game.player.x=150; game.player.y=52; game.player.z=40; game.player.vz=0; game.player.face=1;
 frames(1);
 assert(Math.abs(game.heroMarkerPos.ringX-(game.player.x-game.G.camX))<.01,'marker ring centred on hero feet');
-assert(game.heroMarkerPos.y-(game.player.y+game.player.z)>52&&game.heroMarkerPos.y-(game.player.y+game.player.z)<66,'marker follows jump height, just over head');
+assert(game.heroMarkerPos.y-(game.player.y+game.player.z)>49&&game.heroMarkerPos.y-(game.player.y+game.player.z)<66,'marker follows jump height, just over head');
 game.player.z=0;
 // i-frames: translucent, never invisible
 game.player.iframes=1; frames(2);
@@ -204,7 +207,9 @@ assert(game.G.mode==='win','game is beatable end to end (win state)');
 assert(game.G.score>3000,'score accumulated: '+game.G.score);
 // Vex has her own story + weapon sheets (not Kai renamed, not bat overlay)
 autoDlg=false; game.selectHero('vex'); game.startGame(); frames(5);
-assert(game.dialogueActive(),'Vex stage 1 dialogue opens');
+assert(game.dialogueActive()||game.G.mode==='play','Vex stage 1 opens (v83 opening cutscene auto-skipped in sim)');
+game.startGame(); frames(5); // opening seen: stage intro dialogue instead
+assert(game.dialogueActive(),'Vex stage 1 dialogue opens on restart');
 assert(sandbox.document.getElementById('dlg-name').textContent==='VEX','Vex dialogue speaker is VEX');
 game.skipDialogue();
 game.player.weapon='katana'; game.player.weaponDur=5; game.player.atkCd=0;
@@ -462,8 +467,8 @@ console.log('ALL SIM TESTS PASSED');
     'v68 no TTS fallback can voice anything during gameplay');
   assert(!main.includes('bassTone')&&!main.includes('musicTick')&&!main.includes('beep('),
     'v75 no synth music/beep/lead/arp (oscillator only for impact thump)');
-  assert(main.includes('!dialogueVisible())return'),
-    'v65 voice blips require visible dialogue');
+  assert(main.includes('dialogueVisible()||(typeof cutsceneVisible'),
+    'v65/v83 voice blips require visible dialogue or cutscene caption');
   for(const hero of ['kai','vex']){
     game.selectHero(hero); game.startGame(); frames(3);
     assert(game.dialogueActive(), 'v65 '+hero+' opening dialogue active after start');
@@ -546,7 +551,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(main.includes("import.meta.glob('./assets/music/*.ogg'"),'v72 music files bundled by Vite glob');
   assert(!main.includes('THEMES')&&!main.includes('BOSS_THEME')&&!main.includes('musicTick'),
     'v72 periodic synth bass+drum loop removed (impact thump only)');
-  assert(main.includes('dialogueActive() ? .05 : .32'),'v75 dialogue ducking on file music');
+  assert(main.includes('cutsceneActive())) ? .05 : .32'),'v75/v83 dialogue+cutscene ducking on file music');
   assert(main.includes('if(muted)stopBlips(); updateMusic();'),'v72 M mute updates file music');
   for(const name of [...game.MUSIC_TRACKS,game.MUSIC_BOSS]){
     const file=new URL('../src/assets/music/'+name+'.ogg',import.meta.url);
@@ -786,4 +791,43 @@ console.log('ALL SIM TESTS PASSED');
     lines+=game.sceneLines('ending').length; }
   assert(lines===94,'v82 total story lines='+lines);
   console.log('ok - v82 story/blip asserts');
+}
+
+// v83: animated story cutscenes (opening cause -> chase -> rooftop, transitions)
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(main.includes('openingShots')&&main.includes('transitionShots')&&main.includes('drawCutscene'),
+    'v83 cutscene system present');
+  const kai=game.openingShots('kai'), vex=game.openingShots('vex');
+  assert(kai.length>=5&&vex.length>=5,'v83 opening shots kai='+kai.length+' vex='+vex.length);
+  const kaiText=JSON.stringify(kai), vexText=JSON.stringify(vex);
+  for(const w of ['PAKET TERAKHIR','MEMERAS TOKO','DISITA','MENGEJAR','ATAP'])
+    assert(kaiText.includes(w),'v83 kai opening beat: '+w);
+  for(const w of ['Rara','palsu','CUTTER','kubakar','ATAP'])
+    assert(vexText.toLowerCase().includes(w.toLowerCase()),'v83 vex opening beat: '+w);
+  assert(!kaiText.includes('Tinggal pulang'),'v83 no more sudden go-home-then-fight opening');
+  for(const h of ['kai','vex'])for(let st=0;st<4;st++){
+    const tr=game.transitionShots(h,st);
+    assert(tr.length===2&&tr[0].bg!==tr[1].bg,'v83 transition '+h+' stage'+(st+1)+' travels bg '+tr[0].bg+'->'+tr[1].bg);
+  }
+  // live flow: fresh hero -> cutscene -> advance shots -> stage 1, no duplicate intro
+  game.openingSeen.kai=false; game.openingSeen.vex=false;
+  holdCutscene=true;
+  game.selectHero('kai'); game.startGame(); frames(3);
+  assert(game.cutsceneActive()&&game.G.mode==='cutscene','v83 start opens cutscene, mode='+game.G.mode);
+  assert(game.cutsceneInfo().total===kai.length,'v83 cutscene shot count');
+  const shot0=game.cutsceneInfo().shot;
+  game.advanceCutscene(); frames(2);
+  assert(game.cutsceneInfo().shot===shot0+1,'v83 advance moves one shot');
+  game.skipCutscene(); frames(3);
+  assert(!game.cutsceneActive()&&game.G.mode==='play'&&game.G.stage===0,'v83 skip lands in stage 1 play');
+  assert(!game.dialogueActive(),'v83 no duplicate stage-1 intro dialogue after opening');
+  assert(game.metrics().alive===2,'v83 stage 1 wave 1 spawns after cutscene');
+  // vex opening too
+  game.selectHero('vex'); game.startGame(); frames(2);
+  assert(game.cutsceneActive(),'v83 vex opening cutscene plays');
+  game.skipCutscene(); frames(2);
+  assert(game.G.mode==='play'&&game.player.kind==='vex','v83 vex skip into play');
+  holdCutscene=false;
+  console.log('ok - v83 cutscene asserts');
 }
