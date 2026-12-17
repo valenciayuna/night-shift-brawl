@@ -742,3 +742,19 @@ console.log('ALL SIM TESTS PASSED');
   }
   console.log('ok - v79 SP animation asserts');
 }
+
+// v80: regenerated cutter/landlord/gorate sheets, pose remap, grab range
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const dims=p=>{const buf=fs.readFileSync(new URL(p,import.meta.url));
+    return [1+(buf[24]|buf[25]<<8|buf[26]<<16),1+(buf[27]|buf[28]<<8|buf[29]<<16)];};
+  assert(JSON.stringify(dims('../src/assets/run/cutter.webp'))==='[1152,512]','v80 run cutter 8-frame grid');
+  assert(JSON.stringify(dims('../src/assets/armed-run/cutter.webp'))==='[1536,512]','v80 armed-run cutter grid');
+  assert(JSON.stringify(dims('../src/assets/armed-run/landlord.webp'))==='[1536,512]','v80 armed-run landlord grid');
+  assert(JSON.stringify(dims('../src/assets/armed/gorate.webp'))==='[1024,256]','v80 armed gorate grid');
+  assert(main.includes('cutter:8,landlord:8'),'v80 RUN_FRAMES cutter 8');
+  assert(main.includes("kind==='spike'&&pose==='swing'")&&main.includes("kind==='cobra'&&pose==='block'"),
+    'v80 spike swing + cobra block cells remapped');
+  assert(main.includes('Z / HIT — GRAB!'),'v80 grab prompt');
+  console.log('ok - v80 sheet/pose/grab asserts');
+}

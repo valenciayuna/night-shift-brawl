@@ -446,6 +446,9 @@ function poseCell(pose,kind){
   // looping over the head, gorate block c12 head swallowed by giant arms
   if(kind==='cobra'&&pose==='swing')return 5;
   if(kind==='gorate'&&pose==='block')return 0;
+  // v80: spike swing c11 giant overhead arm, cobra block c12 headless back view
+  if(kind==='spike'&&pose==='swing')return 5;
+  if(kind==='cobra'&&pose==='block')return 0;
   return POSE_CELL[pose]??0;
 }
 const charPools={};
@@ -467,7 +470,7 @@ const RUN_SRC={kai:runKai,spike:runSpike,cobra:runCobra,vex:runVex,gorate:runGor
 // v74: strips repacked into 2 rows (scripts/optimize-assets.py) so no
 // texture exceeds 2560px — 4224px strips exceed many mobile GPUs'
 // 4096 MAX_TEXTURE_SIZE and could never render there.
-const RUN_FRAMES={kai:8,spike:8,cobra:9,vex:10,gorate:9,bruno:9,warden:9,cutter:9,landlord:8};
+const RUN_FRAMES={kai:8,spike:8,cobra:9,vex:10,gorate:9,bruno:9,warden:9,cutter:8,landlord:8};
 const runPools={}, runTex={};
 for(const [kind,src] of Object.entries(RUN_SRC)){
   const base=lazyTexture(src,'strip',Math.ceil(RUN_FRAMES[kind]/2)*288,512,Math.ceil(RUN_FRAMES[kind]/2)); runTex[kind]=base;
@@ -591,8 +594,8 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     const bob=pose.startsWith('idle')?Math.sin(G.time*6+walkT)*1.4:0;
-    const ws=(pose==='windup'||pose==='swing')?1.3:1; // baked windup weapon reads as mini club: stretch to run/idle length
-    spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(1.18-y/300),1);
+    const ws=((pose==='windup'||pose==='swing')?1.3:1)*(kind==='gorate'?1.16:1); // baked windup weapon reads as mini club: stretch to run/idle length
+    spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(kind==='gorate'?1.16:1)*(1.18-y/300),1);
     if(spr.mesh.rotation)spr.mesh.rotation.z=0;
     spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
@@ -1449,8 +1452,8 @@ function playerAttack(kind){
   if(kind==='punch'&&!player.weapon){
     // NOTE: no auto-pickup on punch — only E / AMBIL picks weapons up
     // grab a stunned / rising enemy
-    const g=enemies.find(e=>!e.dead&&(e.stunned>0||e.state==='down')&&Math.abs(e.x-player.x)<26&&Math.abs(e.y-player.y)<14);
-    if(g&&!player.grabbed){ player.grabbed=g; g.state='grabbed'; g.t=.9; g.token=false; player.state='grab'; player.t=.2; return; }
+    const g=!player.grabbed&&enemies.find(e=>!e.dead&&e.state!=='grabbed'&&(e.stunned>0||e.state==='down')&&Math.abs(e.x-player.x)<34&&Math.abs(e.y-player.y)<18);
+    if(g&&!player.grabbed){ player.grabbed=g; g.state='grabbed'; g.t=1.6; g.token=false; player.state='grab'; player.t=.2; return; }
   }
   if(player.grabbed){
     const g=player.grabbed; player.grabbed=null;
@@ -2020,7 +2023,11 @@ function updateHud(){
   const cb=$('combo'); cb.textContent=G.hits>=2?G.hits+' HITS!':'';
   const nearDrop=nearestDrop();
   const pp=$('pickup-prompt');
-  if(nearDrop&&G.mode==='play'&&!player.dead&&player.z<=0&&!dialogueActive()){ pp.style.display='block';
+  const grabbable=!player.weapon&&!player.grabbed&&enemies.find(e=>!e.dead&&e.state!=='grabbed'&&(e.stunned>0||e.state==='down')&&Math.abs(e.x-player.x)<34&&Math.abs(e.y-player.y)<18);
+  if(grabbable&&G.mode==='play'&&!player.dead&&player.z<=0&&!dialogueActive()){ pp.style.display='block';
+    pp.textContent='Z / HIT — GRAB!'; const px=clamp((grabbable.x-G.camX)/W*100,12,88), py=clamp((1-(grabbable.y+44)/180)*100,18,82);
+    pp.style.left=px+'%'; pp.style.top=py+'%'; }
+  else if(nearDrop&&G.mode==='play'&&!player.dead&&player.z<=0&&!dialogueActive()){ pp.style.display='block';
     pp.textContent='E / AMBIL — '+(WEAPONS[nearDrop.type]?.name||(nearDrop.type==='medkit'?'MEDKIT':'MAKANAN'));
     const px=clamp((nearDrop.x-G.camX)/W*100,12,88), py=clamp((1-(nearDrop.y+34)/180)*100,18,82);
     pp.style.left=px+'%'; pp.style.top=py+'%'; }
