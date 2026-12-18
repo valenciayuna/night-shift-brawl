@@ -850,7 +850,7 @@ assert(game.VOICE_BLIP.ibu&&game.VOICE_BLIP.rara&&game.VOICE_BLIP.ibu[0]!==game.
   assert(main.includes("G.mode==='cutscene')&&!G.paused"),'v84 cutscene music audible (ducked)');
   assert(main.includes('busyNow'),'v84 dash/pickup state not cancelled by movement');
   assert(main.includes('inputBuffer'),'v84 input buffering present');
-  assert(main.includes('releasePointerCapture'),'v84 touch dpad slide fixed');
+  assert(main.includes('touchBtnAt'),'v88 touch slide via global hit-test (supersedes v84)');
   console.log('ok - v84 total audit asserts');
 }
 
@@ -881,4 +881,16 @@ assert(game.VOICE_BLIP.ibu&&game.VOICE_BLIP.rara&&game.VOICE_BLIP.ibu[0]!==game.
   assert(game.endingShots('kai').length===3&&game.endingShots('vex').length===3,'v87 ending third shot uses final line');
   assert(main.includes('OFF-SCREEN'),'v87 off-screen boss speaker labelled');
   console.log('ok - v87 english/polish asserts');
+}
+
+// v88 touch input: global pointer tracking, no stuck keys / dead HIT
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert(main.includes('touchPointers=new Map()')&&main.includes('function syncKeys()'),'v88 keys recomputed from live pointer map');
+  assert(main.includes("addEventListener('pointerup',releasePointer)")&&main.includes("addEventListener('pointercancel',releasePointer)"),'v88 pointer release heard on window, not only on button');
+  assert(main.includes("addEventListener('touchend',touchGone")&&main.includes('e.touches.length===0'),'v88 last-finger-off clears all touch keys');
+  assert(!main.includes('releasePointerCapture')&&!main.includes('pointerenter'),'v88 old per-button enter/leave handlers removed');
+  assert(main.includes('pressed[code]=true; // every fresh finger'),'v88 every fresh HIT finger is a fresh press');
+  assert(typeof game.inputState==='function'&&Array.isArray(game.inputState().keys),'v88 inputState exposed for audit');
+  console.log('ok - v88 touch input asserts');
 }

@@ -1030,24 +1030,67 @@ const SFX={
 // ---------- input ----------
 const keys={}, pressed={};
 if(typeof navigator!=='undefined' && navigator.maxTouchPoints>0 && document.body) document.body.classList.add('touch');
-const touchPointers=new Map(); // pointerId -> key code, so multi-touch release is exact
-(document.querySelectorAll?document.querySelectorAll('#touch-ui .tbtn'):[]).forEach(btn=>{
+// v88 touch input rewrite (user: hero moves by itself, HIT dead).
+// Root cause of the old per-button handlers: pointerup was only heard
+// ON the button. Slide a thumb off a button and lift outside it (or
+// the button hides under dialogue / moves on rotate) and the button
+// never got pointerup: the direction stayed true forever (hero walks
+// by itself) and a stuck-true KeyZ meant later HIT taps never became
+// `pressed` again (HIT dead). Now every pointer is tracked globally
+// on window: down/move/up/cancel anywhere, hit-tested per move, and
+// keys are recomputed from the live pointer map + keyboard set, so a
+// release can never be missed and no key can stick.
+const touchPointers=new Map(); // pointerId -> key code | null (slid off)
+const keyboardKeys=new Set();
+function syncKeys(){
+  const want=new Set(keyboardKeys);
+  for(const code of touchPointers.values())if(code)want.add(code);
+  for(const code of want)keys[code]=true;
+  for(const code in keys)if(!want.has(code))keys[code]=false;
+}
+function clearAllInput(){
+  touchPointers.clear(); keyboardKeys.clear();
+  for(const k in pressed)delete pressed[k];
+  syncKeys();
+}
+function touchBtnAt(x,y){
+  const el=document.elementFromPoint&&document.elementFromPoint(x,y);
+  const btn=el&&el.closest?el.closest('#touch-ui .tbtn'):null;
+  return btn?btn.dataset.key:null;
+}
+addEventListener('pointerdown',e=>{
+  const btn=e.target&&e.target.closest?e.target.closest('#touch-ui .tbtn'):null;
+  if(!btn)return;
+  e.preventDefault();
   const code=btn.dataset.key;
-  const down=e=>{ e.preventDefault(); touchPointers.set(e.pointerId,code);
-    if(!keys[code]) pressed[code]=true; keys[code]=true; };
-  const up=e=>{ e.preventDefault(); touchPointers.delete(e.pointerId);
-    if(![...touchPointers.values()].includes(code))keys[code]=false; };
-  btn.addEventListener('pointerdown',e=>{ try{btn.releasePointerCapture(e.pointerId)}catch(_){} down(e); });
-  btn.addEventListener('pointerup',up);
-  btn.addEventListener('pointercancel',up);
-  btn.addEventListener('pointerenter',e=>{ if(e.buttons)down(e); }); // slide thumb between dpad dirs
-  btn.addEventListener('pointerleave',e=>{ if(e.buttons)up(e); });
-  btn.addEventListener('pointermove',e=>{ if(!e.buttons||!touchPointers.has(e.pointerId))return;
-    const el=document.elementFromPoint&&document.elementFromPoint(e.clientX,e.clientY);
-    const nb=el&&el.closest?el.closest('#touch-ui .tbtn'):null;
-    if(nb&&nb!==btn){ up(e); nb.dispatchEvent(new PointerEvent('pointerdown',{pointerId:e.pointerId,bubbles:true})); } });
-  btn.addEventListener('contextmenu',e=>e.preventDefault());
-});
+  touchPointers.set(e.pointerId,code);
+  pressed[code]=true; // every fresh finger on a button is a fresh press
+  syncKeys();
+},{passive:false});
+addEventListener('pointermove',e=>{
+  if(!touchPointers.has(e.pointerId))return;
+  e.preventDefault();
+  const code=touchBtnAt(e.clientX,e.clientY); // slide thumb between buttons / off
+  if(code!==touchPointers.get(e.pointerId)){
+    touchPointers.set(e.pointerId,code);
+    if(code)pressed[code]=true;
+    syncKeys();
+  }
+},{passive:false});
+const releasePointer=e=>{
+  if(!touchPointers.has(e.pointerId))return;
+  touchPointers.delete(e.pointerId);
+  syncKeys();
+};
+addEventListener('pointerup',releasePointer);
+addEventListener('pointercancel',releasePointer);
+// Belt and braces: when the last finger leaves the glass, no touch key
+// may survive, even if a pointerup was swallowed by the browser/OS.
+const touchGone=e=>{ if(e.touches&&e.touches.length===0){ touchPointers.clear(); syncKeys(); } };
+addEventListener('touchend',touchGone,{passive:true});
+addEventListener('touchcancel',touchGone,{passive:true});
+const _tui=document.getElementById('touch-ui');
+if(_tui&&_tui.addEventListener)_tui.addEventListener('contextmenu',e=>e.preventDefault());
 const _ov=document.getElementById('overlay');
 if(_ov.addEventListener)_ov.addEventListener('pointerdown',e=>{
   if(e.target&&e.target.closest&&e.target.closest('.hero-card'))return; // selecting, not starting
@@ -1057,15 +1100,13 @@ const _sb=document.getElementById('start-btn');
 if(_sb&&_sb.addEventListener)_sb.addEventListener('click',e=>{ e.stopPropagation(); if(e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur(); pressed.Enter=true; });
 addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(e.code)) e.preventDefault();
-  if(!keys[e.code]) pressed[e.code]=true;
-  keys[e.code]=true;
+  if(!keyboardKeys.has(e.code)) pressed[e.code]=true;
+  keyboardKeys.add(e.code); syncKeys();
 });
-addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keyup',e=>{ keyboardKeys.delete(e.code); syncKeys(); });
 let windowFocused=true;
 function onWindowBlur(){ windowFocused=false;
-  for(const k in keys)keys[k]=false;
-  for(const k in pressed)delete pressed[k];
-  touchPointers.clear();
+  clearAllInput();
   if(typeof stopBlips==='function')stopBlips();
   if(G.mode==='play'&&!dialogueActive())setPaused(true);
 }
@@ -2466,6 +2507,7 @@ window.__game={G,player,HEROES,SPECIAL_DUR,specialFrame,FLOOR_BASE_DY,ARMED_RUN_
       spikeArmedRun:[armedRunTex.spike.loaded,armedRunTex.spike.base.image&&armedRunTex.spike.base.image.width],
       specialKai:[specialTex.kai.loaded,specialTex.kai.base.image&&specialTex.kai.base.image.width],
       specialVex:[specialTex.vex.loaded,specialTex.vex.base.image&&specialTex.vex.base.image.width]}}),
+  inputState:()=>({keys:Object.keys(keys).filter(k=>keys[k]),touch:[...touchPointers.entries()],keyboard:[...keyboardKeys]}),
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // ---------- boot: preload ONLY wave-1 essentials, with real progress ----------
 // v74: NO time cap. The v73 12s cap released the loading screen into a
