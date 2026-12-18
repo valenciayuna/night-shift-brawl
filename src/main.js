@@ -30,6 +30,9 @@ import propCone from './assets/props/cone.webp';
 import propTrashcan from './assets/props/trashcan.webp';
 import propBox from './assets/props/box.webp';
 import propFood from './assets/props/food.webp';
+import propLunchbag from './assets/props/lunchbag.webp';
+import propBook from './assets/props/book.webp';
+import propParcel from './assets/props/parcel.webp';
 import propSoda from './assets/props/soda.webp';
 import propMedkit from './assets/props/medkit.webp';
 import propCrowbar from './assets/props/crowbar.webp';
@@ -84,7 +87,7 @@ const PORTRAITS={kai:portKai,spike:portSpike,cobra:portCobra,gorate:portGorate,v
 const BOOT = performance.now();
 const bootProgress=(pct,msg)=>{ try{ if(typeof window!=='undefined'&&window.__bootProgress)window.__bootProgress(pct,msg); }catch(e){} };
 const bootFail=msg=>{ try{ if(typeof window!=='undefined'&&window.__bootFail)window.__bootFail(msg); }catch(e){} };
-bootProgress(12,'MENYIAPKAN MESIN GAME…');
+bootProgress(12,'STARTING ENGINE…');
 const W = 320, H = 180, STEP = 1 / 60;
 const PAL = {
   ink:'#12121c', bone:'#e8e0d0', red:'#c03030', gold:'#d8a43c', concrete:'#4a4a58',
@@ -103,13 +106,13 @@ let renderer;
 try{
   renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false});
 }catch(e){
-  bootFail('WebGL tidak bisa jalan di browser ini: '+(e&&e.message||e));
+  bootFail('WebGL cannot run in this browser: '+(e&&e.message||e));
   throw e;
 }
 renderer.setPixelRatio(1);
 renderer.setSize(W*3,H*3,false);
 if(canvas.addEventListener)canvas.addEventListener('webglcontextlost',e=>{
-  e.preventDefault(); bootFail('Grafis (WebGL) terputus — memori HP penuh. Tutup tab lain lalu coba lagi.');
+  e.preventDefault(); bootFail('Graphics (WebGL) lost - device memory full. Close other tabs and try again.');
 });
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b1e33); // never pure black, even pre-texture
@@ -602,8 +605,9 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const h=CHAR_H[kind]||64;
     spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     const bob=pose.startsWith('idle')?Math.sin(G.time*6+walkT)*1.4:0;
-    const ws=((pose==='windup'||pose==='swing')?1.3:1)*(kind==='gorate'?1.16:kind==='cobra'?1.13:1); // baked windup weapon reads as mini club: stretch to run/idle length
-    spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*(kind==='gorate'?1.16:kind==='cobra'?1.13:1)*(1.18-y/300),1);
+    const AC={gorate:1.16,cobra:1.13,cutter:1.22,landlord:1.14}[kind]||1; // v87 armed-idle figure height comp (cutter/landlord shrank 22%)
+    const ws=((pose==='windup'||pose==='swing')?1.3:1)*AC; // baked windup weapon reads as mini club: stretch to run/idle length
+    spr.mesh.scale.set(face*h*ws*(1.18-y/300),h*(pose==='windup'||pose==='swing'?1.08:1)*AC*(1.18-y/300),1);
     if(spr.mesh.rotation)spr.mesh.rotation.z=0;
     spr.mesh.position.set(x-G.camX,y+z+h/2-9+bob,clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
@@ -660,7 +664,8 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
     const bob=Math.abs(Math.sin(walkT*4.5))*1.6;
     spr.mesh.visible=true; spr.mat.opacity=blink?.65:1; if(hero)lastHeroOpacity=spr.mat.opacity;
     const te=transEase(currentActorKey,pose), dip=0.97+0.03*te;
-    spr.mesh.scale.set(face*h*1.07*((armed?384:288)/256)*(1.18-y/300)/dip,h*1.07*(1.18-y/300)*dip,1);
+    const RS=(armed?{bruno:.92,cobra:.93,landlord:.93,gorate:.91,spike:.93,warden:.95,cutter:1.0,kai:1.03,vex:1.0}:{bruno:.87,gorate:.91,spike:.93,cobra:.93,warden:.95,landlord:.96,vex:1.0,cutter:1.01,kai:1.03})[kind]||1.0;
+    spr.mesh.scale.set(face*h*RS*((armed?384:288)/256)*(1.18-y/300)/dip,h*RS*(1.18-y/300)*dip,1);
     if(spr.mesh.rotation)spr.mesh.rotation.z=face*0.05*(1-te);
     spr.mesh.position.set(x-G.camX, y+z+h/2-9+bob, clamp(y/40,-1,2));
     spr.mesh.renderOrder=hero?150:10+Math.round(80-y);
@@ -685,15 +690,15 @@ function drawCharSprite(kind,x,y,z,face,pose,flash,blink,walkT=0,weapon=null,atk
 // grounded prop sprites (AI-generated, alpha)
 const PROP_SRC={barrel:propBarrel,crate:propCrate,bat:propBat,pipe:propPipe,chain:propChain,
   katana:propKatana,bottle:propBottle,wrench:propWrench,cone:propCone,trashcan:propTrashcan,
-  box:propBox,food:propFood,soda:propSoda,medkit:propMedkit,crowbar:propCrowbar,brick:propBrick};
+  box:propBox,food:propFood,lunchbag:propLunchbag,book:propBook,parcel:propParcel,soda:propSoda,medkit:propMedkit,crowbar:propCrowbar,brick:propBrick};
 // longest-dimension length in world units (hero ~62 tall): a bat is ~2/3 body
 // everywhere — floor, idle hand and swing all read the same size
 const PROP_H={barrel:34,crate:24,bat:30,pipe:30,chain:20,katana:34,bottle:15,wrench:22,cone:26,
-  trashcan:32,box:28,food:16,soda:13,medkit:17,crowbar:30,brick:16};
+  trashcan:32,box:28,food:16,lunchbag:18,book:20,parcel:22,soda:13,medkit:17,crowbar:30,brick:16};
 const propTex={};
 const PROP_DIMS={barrel:[157,235],crate:[206,212],bat:[246,48],pipe:[238,64],chain:[235,240],
   katana:[256,53],bottle:[256,240],wrench:[250,95],cone:[207,233],trashcan:[198,232],
-  box:[218,249],food:[219,131],soda:[102,193],medkit:[229,132],crowbar:[256,75],brick:[232,135]};
+  box:[218,249],food:[219,131],lunchbag:[219,256],book:[243,256],parcel:[256,183],soda:[102,193],medkit:[229,132],crowbar:[256,75],brick:[232,135]};
 for(const [name,src] of Object.entries(PROP_SRC))
   propTex[name]=lazyTexture(src,'prop',...(PROP_DIMS[name]||[256,256]));
 const propPools={};
@@ -909,9 +914,13 @@ function loadMusicBuffer(key){
     .catch(()=>{ delete musicLoading[key]; musicFailed[key]=performance.now(); return null; });
   return musicLoading[key];
 }
-function stopMusicSource(){
+function stopMusicSource(fade=0){
   if(!musicSource)return;
-  try{ musicSource.onended=null; musicSource.stop(); musicSource.disconnect(); }catch(e){}
+  const src=musicSource, g=src._gain;
+  try{ src.onended=null;
+    if(fade>0&&g&&audioCtx){ g.gain.setTargetAtTime(0,audioCtx.currentTime,fade/3); setTimeout(()=>{try{src.stop();src.disconnect();g.disconnect();}catch(e){}},fade*1000+150); }
+    else { src.stop(); src.disconnect(); if(g)g.disconnect(); }
+  }catch(e){}
   musicSource=null; musicKey='';
 }
 function updateMusic(){
@@ -928,11 +937,12 @@ function updateMusic(){
   if(G.stage+1<MUSIC_TRACKS.length)loadMusicBuffer(MUSIC_TRACKS[G.stage+1]);
   if(musicKey===key&&musicSource)return;
   if(!musicBuffers[key]){ loadMusicBuffer(key); return; }
-  stopMusicSource();
+  stopMusicSource(.45); // v87 crossfade stage<->boss, no hard cut
   try{
     const src=audioCtx.createBufferSource();
     src.buffer=musicBuffers[key]; src.loop=true; // exact-length instrumental file loop
-    src.connect(gain); src.start();
+    const sg=audioCtx.createGain(); sg.gain.value=0; sg.gain.setTargetAtTime(1,audioCtx.currentTime,.15);
+    src.connect(sg); sg.connect(gain); src._gain=sg; src.start();
     musicSource=src; musicKey=key;
   }catch(e){ musicSource=null; musicKey=''; }
 }
@@ -1075,28 +1085,28 @@ const TYPES={
   landlord:{name:'THE LANDLORD',hp:500,speed:27,dmg:23,score:3000,scale:1.55,range:48,windup:.72,cd:1.35,weapon:'bat',boss:true,heavy:true,poise:82}
 };
 const STAGES=[
-  {name:'STAGE 1 — ATAP', bg:0, length:1500, boss:'warden',
+  {name:'STAGE 1 - ROOFTOP', bg:0, length:1500, boss:'warden',
    waves:[['spike','spike'],['spike','spike','cobra'],['cobra','spike','spike'],['spike','cobra','gorate']]},
-  {name:'STAGE 2 — GANG', bg:1, length:1500, boss:'cutter',
+  {name:'STAGE 2 - ALLEY', bg:1, length:1500, boss:'cutter',
    waves:[['cobra','cobra','spike'],['spike','gorate','cobra'],['cobra','cobra','cobra','spike'],['gorate','cobra','spike','cobra']]},
-  {name:'STAGE 3 — GUDANG', bg:2, length:1500, boss:'warden',
+  {name:'STAGE 3 - WAREHOUSE', bg:2, length:1500, boss:'warden',
    waves:[['gorate','cobra','spike'],['cobra','gorate','spike'],['gorate','bruno','spike'],['cobra','spike','gorate','bruno']]},
-  {name:'STAGE 4 — STASIUN', bg:3, length:1500, boss:'cutter',
+  {name:'STAGE 4 - STATION', bg:3, length:1500, boss:'cutter',
    waves:[['cobra','cobra','spike'],['bruno','cobra','spike'],['cobra','gorate','bruno'],['bruno','cobra','spike','gorate']]},
-  {name:'STAGE 5 — DOJO', bg:4, length:1500, boss:'landlord',
+  {name:'STAGE 5 - DOJO', bg:4, length:1500, boss:'landlord',
    waves:[['cobra','bruno','spike'],['gorate','cobra','bruno'],['bruno','bruno','cobra'],['cobra','gorate','bruno','spike']]}
 ];
 const WEAPONS={
-  bat:{name:'TONGKAT',dmg:16,range:46,dur:7,knock:150,cd:.42},
-  pipe:{name:'PIPA',dmg:12,range:40,dur:8,knock:70,cd:.28,stunned:.9},
-  crate:{name:'PETI',dmg:20,range:200,dur:1,knock:180,cd:.4,thrown:true},
-  chain:{name:'RANTAI',dmg:13,range:52,dur:6,knock:110,cd:.36},
+  bat:{name:'BAT',dmg:16,range:46,dur:7,knock:150,cd:.42},
+  pipe:{name:'PIPE',dmg:12,range:40,dur:8,knock:70,cd:.28,stunned:.9},
+  crate:{name:'CRATE',dmg:20,range:200,dur:1,knock:180,cd:.4,thrown:true},
+  chain:{name:'CHAIN',dmg:13,range:52,dur:6,knock:110,cd:.36},
   katana:{name:'KATANA',dmg:18,range:48,dur:5,knock:90,cd:.34}, // v86: was 2x DPS outlier
-  bottle:{name:'BOTOL',dmg:14,range:36,dur:2,knock:80,cd:.26,stunned:.6},
-  wrench:{name:'KUNCI INGGRIS',dmg:15,range:38,dur:8,knock:120,cd:.34},
-  crowbar:{name:'LINGGIS',dmg:17,range:44,dur:7,knock:140,cd:.38},
-  brick:{name:'BATA',dmg:18,range:200,dur:1,knock:160,cd:.4,thrown:true},
-  soda:{name:'KALENG SODA',dmg:10,range:200,dur:1,knock:60,cd:.32,thrown:true,stunned:.5}
+  bottle:{name:'BOTTLE',dmg:14,range:36,dur:2,knock:80,cd:.26,stunned:.6},
+  wrench:{name:'WRENCH',dmg:15,range:38,dur:8,knock:120,cd:.34},
+  crowbar:{name:'CROWBAR',dmg:17,range:44,dur:7,knock:140,cd:.38},
+  brick:{name:'BRICK',dmg:18,range:200,dur:1,knock:160,cd:.4,thrown:true},
+  soda:{name:'SODA CAN',dmg:10,range:200,dur:1,knock:60,cd:.32,thrown:true,stunned:.5}
 };
 const DROP_WEAPONS=['bat','pipe','chain','katana','bottle','wrench','crowbar','brick','soda','crate'];
 
@@ -1247,7 +1257,7 @@ function renderDialogue(){
   if(d.classList){ d.className='expr-'+(expr||'idle')+' speaking'; }
   d.style.animation='none'; void d.offsetWidth; d.style.animation='';
   setDlgPortrait(kind);
-  $('dlg-name').textContent=name;
+  $('dlg-name').textContent=name+((kind!==player.kind&&kind!=='ibu'&&kind!=='rara'&&!enemies.some(e=>!e.dead&&e.type===kind))?' · OFF-SCREEN':''); // v87 boss intro voice before boss spawns
   const enEl=$('dlg-en'); if(enEl)enEl.textContent='';
   dlgChars=0; $('dlg-text').textContent='';
   if(dlgTimer)clearInterval(dlgTimer);
@@ -1325,122 +1335,130 @@ function _atVal(v,frac,fallback){
 }
 function openingShots(hero){
   if(hero==='vex')return [
-    {bg:1,cam:[0,40],dur:4.8,label:'RUMAH — RARA MENUNGGU DI PINTU',
+    {bg:1,cam:[0,40],dur:4.8,label:'HOME - RARA WAITS AT THE DOOR',
      actors:[{k:'rara',x:235,y:44,face:-1,pose:'worried'},
              {k:'vex',x:[60,150],y:44,face:1,pose:[[0,'walk0'],[.7,'idle0']],weapon:'katana'}],
-     line:['rara','RARA','Kak Vex... orang Lampu Padam datang lagi tadi. Aku takut.','Vex... the Blackout people came again today. I\u2019m scared.','sad']},
-    {bg:0,cam:[70,10],dur:4.6,label:'SEBELUM TENGAH MALAM — ATAP WILAYAH LAMPU PADAM',
+     line:['rara','RARA','Vex... the Blackout people came again today. I\u2019m scared.','','sad']},
+    {bg:0,cam:[70,10],dur:4.6,label:'BEFORE MIDNIGHT - BLACKOUT ROOFTOP',
      actors:[{k:'vex',x:[215,185],y:44,face:-1,pose:'idle0',weapon:'katana'}],
-     line:['vex','VEX','Dulu atap ini wilayahku. Aku yang jaga buat Lampu Padam.','This rooftop was my territory. I guarded it for the Blackout.','sad']},
-    {bg:1,cam:[0,45],dur:5.2,label:'SATU MINGGU LALU — GANG TOKO',
+     line:['vex','VEX','This rooftop was my territory. I guarded it for the Blackout.','','sad']},
+    {bg:1,cam:[0,45],dur:5.2,label:'ONE WEEK AGO - SHOP ALLEY',
      actors:[{k:'vex',x:95,y:44,face:1,pose:'idle0'},
-             {k:'cutter',x:235,y:44,face:-1,pose:'idle0',weapon:'katana',prop:'box',propScale:.55},
+             {k:'cutter',x:235,y:44,face:-1,pose:'idle0',weapon:'katana',prop:'book',propScale:.5},
              {k:'spike',x:282,y:38,face:-1,pose:'idle0',weapon:'bat'}],
      props:[{name:'crate',x:150,y:36},{name:'barrel',x:175,y:34}],
-     line:['cutter','CUTTER','Buku utang keluargamu di tanganku, Vex. Rara aman kalau kamu nurut.','Your family debt book is mine, Vex. Rara stays safe if you obey.','smug']},
-    {bg:1,cam:[45,95],dur:5.0,label:'UTANG YANG TIDAK PERNAH ADA',
+     line:['cutter','CUTTER','Your family debt book is mine, Vex. Rara stays safe if you obey.','','smug']},
+    {bg:1,cam:[45,95],dur:5.0,label:'A DEBT THAT NEVER EXISTED',
      actors:[{k:'vex',x:[95,125],y:44,face:1,pose:[[0,'idle0'],[.55,'hurt'],[.8,'idle0']]},
-             {k:'cutter',x:[235,355],y:44,face:1,pose:[[0,'idle0'],[.45,'walk0']],weapon:'katana',prop:'box',propScale:.55},
+             {k:'cutter',x:[235,355],y:44,face:1,pose:[[0,'idle0'],[.45,'walk0']],weapon:'katana',prop:'book',propScale:.5},
              {k:'spike',x:[282,385],y:38,face:1,pose:[[0,'idle0'],[.45,'walk0']],weapon:'bat'}],
-     line:['vex','VEX','Utangnya palsu. Kalian yang nulis, kalian yang nagih.','The debt is forged. You wrote it, then you collect it.','angry']},
-    {bg:0,cam:[0,110],dur:4.8,label:'MALAM INI — VEX BERHENTI JADI ANJING GENG',
+     line:['vex','VEX','The debt is forged. You wrote it, then you collect it.','','angry']},
+    {bg:0,cam:[0,110],dur:4.8,label:'TONIGHT - VEX QUITS THE GANG',
      actors:[{k:'vex',x:[-35,205],y:44,face:1,pose:'walk0',weapon:'katana'}],
-     line:['vex','VEX','Malam ini aku bakar buku itu. Rara bebas.','Tonight I burn that book. Rara goes free.','angry']},
-    {bg:0,cam:[55,35],dur:4.8,label:'ATAP — PENJAGA LAMPU PADAM MENUNGGU',
+     line:['vex','VEX','Tonight I burn that book. Rara goes free.','','angry']},
+    {bg:0,cam:[55,35],dur:4.8,label:'ROOFTOP - THE BLACKOUT GUARD WAITS',
      actors:[{k:'vex',x:[55,110],y:44,face:1,pose:[[0,'walk0'],[.6,'idle0']],weapon:'katana'},
              {k:'spike',x:255,y:44,face:-1,pose:'idle0',weapon:'bat'},
              {k:'spike',x:292,y:37,face:-1,pose:'idle0',weapon:'bat'}],
-     line:['spike','SPIKE','Pengkhianat berani balik ke atap kami?','The traitor dares come back to our rooftop?','smug']},
+     line:['spike','SPIKE','The traitor dares come back to our rooftop?','','smug']},
   ];
   return [
-    {bg:1,cam:[0,40],dur:4.8,label:'SEBELUM SHIFT — IBU MEMBERI BEKAL',
-     actors:[{k:'ibu',x:150,y:44,face:1,pose:'offer'},
-             {k:'kai',x:[235,215],y:44,face:-1,pose:'idle0',prop:'food',propFrom:.55}],
-     line:['ibu','IBU','Bekalnya, Kai. Nasi goreng, telurnya setengah matang. Hati-hati di jalan.','Your lunch, Kai. Fried rice, soft-boiled egg. Be careful out there.','happy']},
-    {bg:1,cam:[0,55],dur:5.0,label:'23:47 — KAI, KURIR SHIFT MALAM, PAKET TERAKHIR',
-     actors:[{k:'kai',x:[15,185],y:44,face:1,pose:[[0,'walk0'],[.78,'idle0']],prop:'box',propUntil:.78}],
+    {bg:1,cam:[0,40],dur:4.8,label:'BEFORE THE SHIFT - MOM PACKS LUNCH',
+     actors:[{k:'ibu',x:150,y:44,face:1,pose:[[0,'offer'],[.55,'wave']]},
+             {k:'kai',x:[228,198],y:44,face:-1,pose:[[0,'idle0'],[.55,'hold']],prop:'lunchbag',propFrom:.55,propDx:16,propDz:30}],
+     line:['ibu','MOM','Your lunch, Kai. Fried rice, soft-boiled egg. Be careful out there.','','happy']},
+    {bg:1,cam:[0,55],dur:5.0,label:'23:47 - KAI, NIGHT COURIER, LAST PACKAGE',
+     actors:[{k:'kai',x:[15,185],y:44,face:1,pose:[[0,'walk0'],[.78,'idle0']],prop:'parcel',propUntil:.78}],
      props:[{name:'crate',x:238,y:36},{name:'crate',x:262,y:34},{name:'barrel',x:222,y:33}],
-     line:['kai','KAI','Paket terakhir. Antar ini, terus pulang makan bekal Ibu.','One last package to drop off, then home to Mom\u2019s cooking.','happy']},
-    {bg:1,cam:[35,85],dur:5.2,label:'LAMPU PADAM MEMERAS TOKO-TOKO KOTA',
+     line:['kai','KAI','One last package to drop off, then home to Mom\u2019s cooking.','','happy']},
+    {bg:1,cam:[35,85],dur:5.2,label:'THE BLACKOUT SHAKES DOWN THE SHOPS',
      actors:[{k:'kai',x:80,y:44,face:1,pose:'idle0'},
              {k:'spike',x:[330,245],y:44,face:-1,pose:[[0,'walk0'],[.55,'idle0']],weapon:'bat'},
              {k:'cobra',x:[365,285],y:38,face:-1,pose:[[0,'walk0'],[.55,'idle0']],weapon:'wrench'}],
      props:[{name:'crate',x:205,y:36},{name:'barrel',x:188,y:33}],
-     line:['spike','SPIKE','Upeti minggu ini. Bayar, atau lampu tokomu padam selamanya.','This week\u2019s tribute. Pay up, or your shop lights go out for good.','smug']},
-    {bg:1,cam:[55,75],dur:4.6,label:'KAI TIDAK BISA DIAM SAJA',
-     actors:[{k:'kai',x:[80,150],y:44,face:1,pose:[[0,'walk0'],[.6,'idle0']],prop:'food'},
+     line:['spike','SPIKE','This week\u2019s tribute. Pay up, or your shop lights go out for good.','','smug']},
+    {bg:1,cam:[55,75],dur:4.6,label:'KAI CANNOT JUST WATCH',
+     actors:[{k:'kai',x:[80,150],y:44,face:1,pose:[[0,'walk0'],[.6,'idle0']],prop:'lunchbag'},
              {k:'spike',x:245,y:44,face:-1,pose:'idle0',weapon:'bat'},
              {k:'cobra',x:285,y:38,face:-1,pose:'idle0',weapon:'wrench'}],
-     line:['kai','KAI','Mereka udah bayar sewa, Spike. Berhenti meras toko orang.','They already pay rent, Spike. Stop shaking down people\u2019s shops.','angry']},
-    {bg:1,cam:[65,85],dur:4.8,label:'BEKAL IBU DISITA JADI UPETI',shakeAt:.42,
-     actors:[{k:'kai',x:[150,138],y:44,face:1,pose:[[0,'idle0'],[.42,'hurt'],[.75,'idle0']],prop:'food',propUntil:.42},
-             {k:'spike',x:[245,172],y:44,face:-1,pose:[[0,'dash'],[.45,'idle0']],weapon:'bat',prop:'food',propFrom:.45},
+     line:['kai','KAI','They already pay rent, Spike. Stop shaking down people\u2019s shops.','','angry']},
+    {bg:1,cam:[65,85],dur:4.8,label:'MOM’S LUNCH SEIZED AS TRIBUTE',shakeAt:.42,
+     actors:[{k:'kai',x:[150,138],y:44,face:1,pose:[[0,'idle0'],[.42,'hurt'],[.75,'idle0']],prop:'lunchbag',propUntil:.42},
+             {k:'spike',x:[245,172],y:44,face:-1,pose:[[0,'dash'],[.45,'idle0']],weapon:'bat',prop:'lunchbag',propFrom:.45},
              {k:'cobra',x:285,y:38,face:-1,pose:'idle0',weapon:'wrench'}],
-     line:['spike','SPIKE','Tas bekalmu aja yang jadi upeti malam ini, kurir.','Your lunch bag will be tonight\u2019s tribute, courier.','smug']},
-    {bg:0,cam:[0,125],dur:4.8,label:'SPIKE KABUR KE ATAP — KAI MENGEJAR',
-     actors:[{k:'spike',x:[130,345],y:44,face:1,pose:'walk0',weapon:'bat',prop:'food',propDx:26,propDz:40},
+     line:['spike','SPIKE','Your lunch bag will be tonight\u2019s tribute, courier.','','smug']},
+    {bg:0,cam:[0,125],dur:4.8,label:'SPIKE FLEES TO THE ROOF - KAI GIVES CHASE',
+     actors:[{k:'spike',x:[130,345],y:44,face:1,pose:'walk0',weapon:'bat',prop:'lunchbag',propDx:26,propDz:40},
              {k:'kai',x:[-35,215],y:44,face:1,pose:'walk0'}],
-     line:['kai','KAI','Itu nasi goreng buatan Ibu, ada telur setengah matangnya! Balikin!','That\u2019s my mom\u2019s fried rice, soft-boiled egg and all! Give it back!','angry']},
-    {bg:0,cam:[60,35],dur:4.6,label:'ATAP — TIDAK ADA JALAN TURUN BUAT SPIKE',
+     line:['kai','KAI','That\u2019s my mom\u2019s fried rice, soft-boiled egg and all! Give it back!','','angry']},
+    {bg:0,cam:[60,35],dur:4.6,label:'ROOFTOP - NO WAY DOWN FOR SPIKE',
      actors:[{k:'kai',x:[60,112],y:44,face:1,pose:[[0,'walk0'],[.55,'idle0']]},
-             {k:'spike',x:255,y:44,face:-1,pose:'idle0',weapon:'bat',prop:'food',propDx:-24,propDz:38},
+             {k:'spike',x:255,y:44,face:-1,pose:'idle0',weapon:'bat',prop:'lunchbag',propDx:-24,propDz:38},
              {k:'spike',x:292,y:37,face:-1,pose:'idle0',weapon:'bat'}],
-     line:['kai','KAI','Di atap nggak ada yang nolongin kamu, Spike. Balikin bekalku.','Nobody up here will save you, Spike. Give my lunch back.','angry']},
+     line:['kai','KAI','Nobody up here will save you, Spike. Give my lunch back.','','angry']},
   ];
 }
 function transitionShots(hero,fromStage){
   const H=hero, WPN=hero==='vex'?'katana':null;
   const L={
-    kai:[['Gang bawah. Jejak tas bekalku ke sini.','The alley below. The trail of my lunch bag leads here.'],
-         ['Gudang dermaga. Warden nyimpan barang sitaan di sini.','The dock warehouse. Warden stores the seized goods here.'],
-         ['Stasiun. Kereta terakhir belum berangkat, tas Ibu di dalamnya.','The station. The last train hasn\u2019t left, Mom\u2019s bag is on board.'],
-         ['Dojo Landlord. Bos Lampu Padam nunggu di dalam.','The Landlord\u2019s dojo. The Blackout boss waits inside.']],
-    vex:[['Turun ke gang. Cutter pegang bukunya sekarang.','Down to the alley. Cutter has the book now.'],
-         ['Gudang Warden. Buku palsu itu disembunyikan di sini.','Warden\u2019s warehouse. The forged book is hidden here.'],
-         ['Stasiun. Kereta terakhir belum berangkat, bukunya di dalam.','The station. The last train hasn\u2019t left, the book is on board.'],
-         ['Dojo Landlord. Malam ini buku itu terbakar.','The Landlord\u2019s dojo. Tonight that book burns.']],
+    kai:[['The alley below. The trail of my lunch bag leads here.'],
+         ['The dock warehouse. Warden stores the seized goods here.'],
+         ['The station. The last train hasn\u2019t left, Mom\u2019s bag is on board.'],
+         ['The Landlord\u2019s dojo. The Blackout boss waits inside.']],
+    vex:[['Down to the alley. Cutter has the book now.'],
+         ['Warden\u2019s warehouse. The forged book is hidden here.'],
+         ['The station. The last train hasn\u2019t left, the book is on board.'],
+         ['The Landlord\u2019s dojo. Tonight that book burns.']],
   }[hero][fromStage];
   const name=hero==='vex'?'VEX':'KAI';
-  const line=[hero,name,L[0],L[1],'angry'];
+  const line=[hero,name,L[0],'','angry'];
   const run=(bg,cam,x0,x1,label,extra={})=>({bg,cam,dur:3.4,label,
     actors:[{k:H,x:[x0,x1],y:44,face:1,pose:'walk0',weapon:WPN}],...extra});
   if(fromStage===0)return [
-    run(0,[40,130],60,345,'MENURUN DARI ATAP'),
-    {bg:1,cam:[0,45],dur:3.8,label:'MENDARAT DI GANG BAWAH',
+    run(0,[40,130],60,345,'DOWN FROM THE ROOF'),
+    {bg:1,cam:[0,45],dur:3.8,label:'LANDING IN THE ALLEY BELOW',
      actors:[{k:H,x:[70,165],y:44,z:[85,0],face:1,pose:[[0,'jump'],[.92,'idle0']],weapon:WPN}],line}];
   if(fromStage===1)return [
-    run(1,[30,120],40,345,'MENYUSURI GANG MENUJU DERMAGA'),
-    {bg:2,cam:[0,50],dur:3.8,label:'PINTU GUDANG DERMAGA',
+    run(1,[30,120],40,345,'THROUGH THE ALLEY TO THE DOCKS'),
+    {bg:2,cam:[0,50],dur:3.8,label:'DOCK WAREHOUSE DOOR',
      actors:[{k:H,x:[35,150],y:44,face:1,pose:[[0,'walk0'],[.65,'idle0']],weapon:WPN}],
      props:[{name:'crate',x:225,y:36},{name:'barrel',x:255,y:34}],line}];
   if(fromStage===2)return [
-    run(2,[30,120],40,345,'KELUAR GUDANG, LARI KE STASIUN'),
-    {bg:3,cam:[0,60],dur:3.8,label:'PERON — KERETA TERAKHIR MASIH DI SINI',
+    run(2,[30,120],40,345,'OUT OF THE WAREHOUSE, RUN TO THE STATION'),
+    {bg:3,cam:[0,60],dur:3.8,label:'PLATFORM - THE LAST TRAIN IS STILL HERE',
      actors:[{k:H,x:[30,170],y:44,face:1,pose:'walk0',weapon:WPN}],line}];
   return [
-    {bg:3,cam:[0,150],dur:4.0,label:'KERETA TERAKHIR MELUNCUR KE DOJO',fx:'speed',
+    {bg:3,cam:[0,150],dur:4.0,label:'THE LAST TRAIN SPEEDS TO THE DOJO',fx:'speed',
      actors:[{k:H,x:150,y:44,face:1,pose:'idle0',weapon:WPN}],
-     line:[hero,name,hero==='kai'?'Tahan, nasi goreng. Sebentar lagi kita sampai.':'Tahan, Rara. Sebentar lagi semua selesai.',
+     line:[hero,name,hero==='kai'?'Hang on, fried rice. Almost there.':'Hang on, Rara. Almost done.',
            hero==='kai'?'Hang on, fried rice. We\u2019re almost there.':'Hang on, Rara. It\u2019s almost over.','sad']},
-    {bg:4,cam:[0,50],dur:3.8,label:'TIBA DI DOJO LANDLORD',
+    {bg:4,cam:[0,50],dur:3.8,label:'ARRIVING AT THE LANDLORD’S DOJO',
      actors:[{k:H,x:[35,150],y:44,face:1,pose:[[0,'walk0'],[.65,'idle0']],weapon:WPN}],line}];
 }
 function endingShots(hero){
-  if(hero==='vex')return [{bg:1,cam:[60,0],dur:4.6,label:'BUKU UTANG PALSU TERBAKAR — RARA BEBAS',fx:'embers',
+  if(hero==='vex')return [{bg:1,cam:[60,0],dur:4.6,label:'THE FORGED DEBT BOOK BURNS - RARA IS FREE',fx:'embers',
     actors:[{k:'vex',x:[190,110],y:44,face:-1,pose:[[0,'idle0'],[.4,'walk0']],weapon:'katana'}],
-    props:[{name:'box',x:215,y:36}],
-    line:['vex','VEX','Pulang, Rara. Malam ini lampu rumah kita nyala terus.','I\u2019m coming home, Rara. Tonight our lights stay on.','happy']},
-   {bg:1,cam:[0,30],dur:4.8,label:'RUMAH — RARA BEBAS',
+    props:[{name:'book',x:215,y:36}],
+    line:['vex','VEX','I\u2019m coming home, Rara. Tonight our lights stay on.','','happy']},
+   {bg:1,cam:[0,30],dur:4.8,label:'HOME - RARA IS FREE',
     actors:[{k:'rara',x:[245,205],y:44,face:-1,pose:[[0,'wave'],[.5,'hug']]},
             {k:'vex',x:[70,155],y:44,face:1,pose:[[0,'walk0'],[.65,'idle0']]}],
-    line:['rara','RARA','Kak Vex pulang! Lampunya... lampunya nyala terus, Kak!','You\u2019re home! The lights... our lights stay on!','happy']}];
-  return [{bg:1,cam:[60,0],dur:4.6,label:'BEKAL SAMPAI RUMAH — SHIFT SELESAI',
-    actors:[{k:'kai',x:[210,105],y:44,face:-1,pose:'walk0',prop:'food'}],
-    line:['kai','KAI','Bekal sampai rumah. Shift selesai, Ibu. Aku pulang.','The bag made it home. Shift over, Mom. I\u2019m coming home.','happy']},
-   {bg:1,cam:[0,30],dur:4.8,label:'RUMAH — IBU MENUNGGU',
+    line:['rara','RARA','You\u2019re home! The lights... our lights stay on!','','happy']},
+   {bg:1,cam:[0,30],dur:4.6,label:'A NEW SHIFT',
+    actors:[{k:'rara',x:205,y:44,face:-1,pose:'clap'},
+            {k:'vex',x:155,y:44,face:1,pose:'idle0'}],
+    line:['vex','VEX','The Blackout is finished. My new shift: protecting my own family.','','smug']}];
+  return [{bg:1,cam:[60,0],dur:4.6,label:'LUNCH MADE IT HOME - SHIFT OVER',
+    actors:[{k:'kai',x:[210,105],y:44,face:-1,pose:'walk0',prop:'lunchbag'}],
+    line:['kai','KAI','The bag made it home. Shift over, Mom. I\u2019m coming home.','','happy']},
+   {bg:1,cam:[0,30],dur:4.8,label:'HOME - MOM IS WAITING',
     actors:[{k:'ibu',x:[245,205],y:44,face:-1,pose:[[0,'wave'],[.5,'hug']]},
-            {k:'kai',x:[70,155],y:44,face:1,pose:[[0,'walk0'],[.65,'idle0']],prop:'food'}],
-    line:['ibu','IBU','Pulang juga kamu. Ayo makan, telurnya masih setengah matang.','You made it home. Come eat, the egg is still soft-boiled.','happy']}];
+            {k:'kai',x:[70,155],y:44,face:1,pose:[[0,'walk0'],[.65,'idle0']],prop:'lunchbag'}],
+    line:['ibu','MOM','You made it home. Come eat, the egg is still soft-boiled.','','happy']},
+   {bg:1,cam:[0,30],dur:4.6,label:'TOMORROW NIGHT',
+    actors:[{k:'ibu',x:205,y:44,face:-1,pose:'clap'},
+            {k:'kai',x:155,y:44,face:1,pose:'idle0',prop:'lunchbag'}],
+    line:['kai','KAI','Tomorrow night? Let the Blackout work overtime thinking about me.','','smug']}];
 }
 function warmCutscene(shots){
   for(const s of shots){ if(bgLazy[s.bg])bgLazy[s.bg].ensure();
@@ -1474,7 +1492,7 @@ function renderCutShot(){
   setDlgPortrait(kind);
   $('dlg-name').textContent=line?line[1]:''; if(line&&shot.label)showMsg(shot.label,1.6);
   const enEl=$('dlg-en'); if(enEl)enEl.textContent='';
-  const next=$('dlg-next'); if(next)next.textContent='TAP / ENTER — LANJUT ▸';
+  const next=$('dlg-next'); if(next)next.textContent='TAP / ENTER - NEXT ▸';
   const text=line?line[2]:'';
   let chars=0; cutChars=0; $('dlg-text').textContent='';
   if(cutTimer)clearInterval(cutTimer);
@@ -1495,7 +1513,7 @@ function endCutscene(){
   const d=$('dialogue'); if(d){ d.style.display='none'; if(d.classList)d.classList.remove('speaking'); }
   const bars=$('dlg-bars'); if(bars&&bars.classList)bars.classList.remove('on');
   if(document.body&&document.body.classList)document.body.classList.remove('dialogue-on');
-  const next=$('dlg-next'); if(next)next.textContent='ENTER / TAP — LANJUT ▸';
+  const next=$('dlg-next'); if(next)next.textContent='ENTER / TAP - NEXT ▸';
   const cb=cutOnEnd; cutOnEnd=null; if(cb)cb();
 }
 function cancelCutscene(){ if(cutsceneActive()){ cutOnEnd=null; endCutscene(); } }
@@ -1543,7 +1561,7 @@ function drawCutscene(){
     drawActor._key='cut-'+kind+'-'+actors.indexOf(a);
     drawActor(kind,x,y,z,face,pose,(TYPES[kind]?.scale||1),0,false,walkT,a.weapon||null,.3,kind===player.kind);
     const propOn=a.prop&&frac>=(a.propFrom||0)&&frac<=(a.propUntil??1);
-    if(propOn)drawPropSprite(a.prop,x+face*(a.propDx||19),y,z+(a.propDz||31),face,true,a.propScale||(a.prop==='box'?.82:.95),a.prop==='box'?0:-.25*face,true);
+    if(propOn)drawPropSprite(a.prop,x+face*(a.propDx||19),y,z+(a.propDz||31),face,true,a.propScale||(a.prop==='parcel'?.82:a.prop==='lunchbag'?.9:.95),a.prop==='parcel'||a.prop==='book'?0:-.12*face,true);
   }
   for(const pt of particles)drawProp('spark',pt.x,pt.y,pt.z,.2,1,1,pt.col);
 }
@@ -1613,10 +1631,10 @@ function toMenu(){
   G.bossCardT=0; $('boss-card').style.display='none'; $('boss-bar-wrap').style.display='none';
   const o=$('overlay'); o.style.display='flex';
   $('title').innerHTML='NIGHT SHIFT<br/>BRAWL';
-  $('subtitle').textContent='SHIFT MALAM. ATAP KOTA. SATU ORANG MELAWAN SEMUA.';
-  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK';
-  $('start-hint').textContent='TEKAN ENTER ATAU TAP TOMBOL MULAI';
-  const sb=$('start-btn'); if(sb)sb.innerHTML='▶ &nbsp;MULAI MAIN';
+  $('subtitle').textContent='ONE NIGHT SHIFT. FIVE STAGES. EVERY THUG IN THE CITY.';
+  $('controls').innerHTML='ARROWS/WASD - MOVE · Z/J - PUNCH · E/U - PICK UP · X/K - KICK<br/>C/L - JUMP · SHIFT/I - DASH · V/O - BLOCK · B - SPECIAL (SP FULL) · ESC/P - PAUSE · M - MUSIC';
+  $('start-hint').textContent='PRESS ENTER OR TAP START';
+  const sb=$('start-btn'); if(sb)sb.innerHTML='▶ &nbsp;START GAME';
   G.score=0; G.lives=3; G.meter=0; G.hits=0; G.timer=99; projectiles=[]; sparks=[]; particles=[];
   player.weapon=null; player.dead=false; player.hp=player.maxHp; player.state='idle'; player.grabbed=null;
   G.bossSpawned=false; G.wave=-1; G.camX=0; G.gateX=320; G.clearT=0; G.hitStop=0; G.shake=0; G.pendingWaveMsg=null; G.goArrow=false; barrels=[];
@@ -1634,11 +1652,11 @@ function gameOver(win){
   G.paused=false; const _po=$('pause-overlay'); if(_po&&_po.style)_po.style.display='none';
   G.mode=win?'win':'over';
   const o=$('overlay'); o.style.display='flex';
-  $('title').innerHTML=win?'SHIFT<br/>SELESAI!':'GAME<br/>OVER';
-  $('subtitle').textContent=(win?'KOTA AMAN MALAM INI. ':HEROES[player.kind].name+' TUMBANG DI '+(STAGES[G.stage]?.name||'')+'. ')+'SKOR '+G.score;
-  $('controls').innerHTML='PANAH/WASD — GERAK · Z/J — PUKUL · E/U — AMBIL SENJATA · X/K — TENDANG<br/>C/L — LOMPAT · SHIFT/I — DASH · V/O — BLOCK · B — SPECIAL (SP PENUH) · ESC/P — PAUSE · M — MUSIK';
-  $('start-hint').textContent='TEKAN ENTER UNTUK MAIN LAGI';
-  const sb=$('start-btn'); if(sb)sb.innerHTML='▶ &nbsp;MAIN LAGI';
+  $('title').innerHTML=win?'SHIFT<br/>COMPLETE!':'GAME<br/>OVER';
+  $('subtitle').textContent=(win?'THE CITY IS SAFE TONIGHT. ':HEROES[player.kind].name+' FELL AT '+(STAGES[G.stage]?.name||'')+'. ')+'SCORE '+G.score;
+  $('controls').innerHTML='ARROWS/WASD - MOVE · Z/J - PUNCH · E/U - PICK UP · X/K - KICK<br/>C/L - JUMP · SHIFT/I - DASH · V/O - BLOCK · B - SPECIAL (SP FULL) · ESC/P - PAUSE · M - MUSIC';
+  $('start-hint').textContent='PRESS ENTER TO PLAY AGAIN';
+  const sb=$('start-btn'); if(sb)sb.innerHTML='▶ &nbsp;PLAY AGAIN';
   if(win) SFX.clear();
 }
 
@@ -1647,14 +1665,14 @@ function hurtEnemy(e,dmg,knock,opts={}){
   const dir=opts.dir||player.face;
   if(e.dead||e.state==='down'||e.state==='bossintro') return false; // boss untouchable during intro card
   if(e.iframes>0&&!opts.launch) return false; // rise i-frames: no knockdown juggle-lock
-  if(!opts.launch&&(e.type==='cobra'||e.type==='gorate')&&['chase','walk','idle'].includes(e.state)&&Math.random()<.22){
-    e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); SFX.block(); showMsg('DIBLOCK!',.4); return 'blocked';
+  if(!opts.launch&&e.hp>dmg&&(e.blockCd||0)<=0&&(e.type==='cobra'||e.type==='gorate')&&['chase','walk','idle'].includes(e.state)&&Math.random()<.22){ e.blockCd=2.2;
+    e.hp=Math.max(1,e.hp-1); addSpark(e.x,e.y,30); SFX.block(); showMsg('BLOCKED!',.4); return 'blocked';
   }
   // v86 boss guard: enraged bosses sometimes block light hits (never
   // heavy/SP/launch), then counter — mashing one button stops working
   if(TYPES[e.type].boss&&e.phase>=2&&!opts.heavyHit&&!opts.launch&&e.blockCd<=0&&['chase','walk','idle','recover'].includes(e.state)&&Math.random()<.3){
     e.hp=Math.max(1,e.hp-1); e.blockCd=2.4; e.atkCd=Math.min(e.atkCd,.28); e.face=player.x>=e.x?1:-1;
-    addSpark(e.x-dir*16,e.y,34); SFX.block(); showMsg('DIBLOCK BOSS!',.5); return 'blocked';
+    addSpark(e.x-dir*16,e.y,34); SFX.block(); showMsg('BOSS BLOCKED!',.5); return 'blocked';
   }
   e.hp-=dmg; e.flash=.09; if(!TYPES[e.type].boss)e.token=false;
   addSpark(e.x-dir*14,e.y,30); addParticles(e.x-dir*10,e.y,opts.heavyHit?14:7);
@@ -1678,7 +1696,7 @@ function hurtEnemy(e,dmg,knock,opts={}){
       e.poise=0; e.poiseMax=Math.round((e.poiseMax||50)*1.18); e.token=false; e.comboLeft=0;
       e.state='down'; e.downT=1.05; e.vx=knock*.8*dir; e.vz=70; e.stunned=0;
       if(e.hasWeapon&&e.weapon&&Math.random()<.65){ dropWeapon(e.weapon,e.x,e.y); e.hasWeapon=false; }
-      showMsg('PERTAHANAN '+TYPES[e.type].name+' PATAH!',1); SFX.heavy();
+      showMsg('GUARD BROKEN: '+TYPES[e.type].name+'!',1); SFX.heavy();
       G.hitStop=Math.max(G.hitStop,.1); G.shake=Math.min(1,G.shake+.55);
     } else {
       e.vx+=knock*.05*dir; // armored: shrug, keep the telegraphed attack coming
@@ -1704,7 +1722,7 @@ function hurtPlayer(dmg,fromX){
   if(player.iframes>0||player.dead||G.mode!=='play') return;
   if(player.state==='block'){ player.guard=(player.guard??100)-dmg*1.6; // v86 guard meter: holding block forever breaks
     if(player.guard<=0){ player.guard=45; player.state='hurt'; player.t=.5; player.hp-=Math.round(dmg*.6);
-      player.iframes=.8; showMsg('GUARD PATAH!',.9); SFX.heavy(); addParticles(player.x,player.y,16);
+      player.iframes=.8; showMsg('GUARD BREAK!',.9); SFX.heavy(); addParticles(player.x,player.y,16);
       if(player.hp>0)return; }
     player.hp-=Math.max(1,Math.round(dmg*.25)); player.iframes=Math.max(player.iframes,.35); // one slam = one chip
     player.x+=(player.x<fromX?-1:1)*7; addSpark(player.x,player.y,30); addParticles(player.x,player.y,6);
@@ -1719,7 +1737,7 @@ function hurtPlayer(dmg,fromX){
     G.lives--;
     if(G.lives<0){ player.dead=true; player.state='down'; const tok=runToken;
       const dieCheck=()=>{ if(tok!==runToken||G.mode!=='play')return; if(G.paused){setTimeout(dieCheck,300);return;} gameOver(false); }; setTimeout(dieCheck,900); }
-    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)if(!e.dead&&e.state!=='bossintro')e.x=clamp(e.x+90,20,STAGES[G.stage].length-56); showMsg('BANGKIT! ×'+G.lives,1.3); }
+    else { player.hp=player.maxHp; player.x=Math.max(40,player.x-60); player.iframes=3; for(const e of enemies)if(!e.dead&&e.state!=='bossintro')e.x=clamp(e.x+90,20,STAGES[G.stage].length-56); showMsg('GET UP! x'+G.lives,1.3); }
   }
 }
 function dropWeapon(type,x,y,dur){ drops.push({type,dur,x:clamp(x,24,STAGES[G.stage].length-24),y:clamp(y,28,50),t:25,vz:0,z:0,vx:rand(-26,26)}); } // always lands on the floor lane, never floats at waist height
@@ -1733,7 +1751,7 @@ function nearestDrop(){
 }
 function pickupDrop(d){
   if(!d)return false;
-  if((d.type==='food'||d.type==='medkit')&&player.hp>=player.maxHp){ showMsg('HP PENUH',.6); return false; }
+  if((d.type==='food'||d.type==='medkit')&&player.hp>=player.maxHp){ showMsg('HP FULL',.6); return false; }
   drops.splice(drops.indexOf(d),1);
   if(d.type==='food'||d.type==='medkit'){
     player.hp=clamp(player.hp+(d.type==='medkit'?55:35),0,player.maxHp); G.score+=200;
@@ -1806,7 +1824,7 @@ function playerAttack(kind){
     }
   }
   if(hitAny&&kind!=='kick'&&swungWeapon==='bottle')addParticles(player.x+player.face*26,player.y,16,0x3fae5a); // green glass shards
-  if(hitAny===true&&kind!=='kick'&&swungWeapon&&player.weapon===swungWeapon){ player.weaponDur--; if(player.weaponDur<=0){ showMsg('SENJATA PATAH!',.8); if(swungWeapon==='bottle')addParticles(player.x+player.face*20,player.y,22,0x7ae08a); player.weapon=null; } }
+  if(hitAny===true&&kind!=='kick'&&swungWeapon&&player.weapon===swungWeapon){ player.weaponDur--; if(player.weaponDur<=0){ showMsg('WEAPON BROKE!',.8); if(swungWeapon==='bottle')addParticles(player.x+player.face*20,player.y,22,0x7ae08a); player.weapon=null; } }
   if(!hitAny) SFX.whiff();
 }
 
@@ -1929,7 +1947,7 @@ function updateEnemy(e,dt){
       if(e.stunned>0){ e.stunned-=dt; e.t=Math.max(e.t,.1); } // stun ticks HERE (was ~8x too long)
       if(e.t<=0&&e.stunned<=0)e.state='chase'; return;
     case 'windup':
-      if(e.atkKind!=='rush')e.face=player.x>=e.x?1:-1; // rush locks direction: sidestep it
+      if(e.atkKind!=='rush'&&!TYPES[e.type]?.boss)e.face=player.x>=e.x?1:-1; // v87 boss windup locks facing: sidestep/dash out
       if(e.t<=0){ e.state='strike'; e.t=e.atkKind==='rush'?.26:.16; enemyStrike(e); }
       return;
     case 'strike':
@@ -1950,12 +1968,12 @@ function updateEnemy(e,dt){
   if(d.boss){
     const frac=e.hp/e.maxHp;
     if(e.type==='warden'){
-      if(e.phase===1&&frac<.66){ e.phase=2; if(e.hasWeapon){dropWeapon(e.weapon||'crowbar',e.x,e.y);e.hasWeapon=false;} showMsg('WARDEN MENGAMUK!',1.2); }
+      if(e.phase===1&&frac<.66){ e.phase=2; if(e.hasWeapon){dropWeapon(e.weapon||'crowbar',e.x,e.y);e.hasWeapon=false;} showMsg('WARDEN ENRAGED!',1.2); }
       if(e.phase===2&&frac<.33){ e.phase=3; if(!e.minionsCalled){e.minionsCalled=true;
-        spawnEnemy('spike',e.x-120,36); spawnEnemy('spike',e.x+120,48); showMsg('WARDEN MEMANGGIL ANAK BUAH!',1.2);} }
-    } else if(frac<.5&&e.phase===1){ e.phase=2; e.poise=0; showMsg(d.name+' MARAH!',1.1);
+        spawnEnemy('spike',e.x-120,36); spawnEnemy('spike',e.x+120,48); showMsg('WARDEN CALLS BACKUP!',1.2);} }
+    } else if(frac<.5&&e.phase===1){ e.phase=2; e.poise=0; showMsg(d.name+' ENRAGED!',1.1);
       if(e.type==='landlord'&&!e.minionsCalled){ e.minionsCalled=true;
-        spawnEnemy('bruno',e.x-130,36); showMsg('LANDLORD MEMANGGIL BRUNO!',1.2); } }
+        spawnEnemy('bruno',e.x-130,36); showMsg('LANDLORD CALLS BRUNO!',1.2); } }
   }
   const dx=player.x-e.x, dy=player.y-e.y, adx=Math.abs(dx);
   e.face=dx>=0?1:-1;
@@ -1979,7 +1997,7 @@ function updateEnemy(e,dt){
     }
     if(e.type==='landlord'&&adx<82&&Math.abs(dy)<19){
       e.token=true; e.state='windup'; e.atkKind='slam'; e.t=.8; e.comboLeft=e.phase>=2?1:0;
-      e.atkCd=1.8; e.specialCd=4.6; showMsg('LANDLORD SLAM — LOMPAT!',.8); return;
+      e.atkCd=1.8; e.specialCd=4.6; showMsg('LANDLORD SLAM - JUMP!',.8); return;
     }
   }
   if(adx<d.range+6&&Math.abs(dy)<16&&e.atkCd<=0&&(e.token||attackers<2)){
@@ -2113,7 +2131,7 @@ function updateWorld(dt){
   if(anyAlive&&!bossIntro&&!dialogueActive())G.timer-=dt; // timer pauses GO phase + boss intro (dialogue returns above)
   if(G.timer<=0&&anyAlive&&!bossIntro&&!dialogueActive()){ G.timer=99;
     const waveJustCleared=!enemies.some(e=>!e.dead)||G.time-(G.lastClear||-99)<3;
-    if(!waveJustCleared&&player.state!=='special'&&player.state!=='dash'){ player.iframes=0; hurtPlayer(12,player.x+1); showMsg('WAKTU HABIS! -12 HP',1.25); } }
+    if(!waveJustCleared&&player.state!=='special'&&player.state!=='dash'){ player.iframes=0; hurtPlayer(12,player.x+1); showMsg('TIME’S UP! -12 HP',1.25); } }
   updatePlayer(dt);
   for(const e of enemies) updateEnemy(e,dt);
   separateBodies();
@@ -2361,7 +2379,7 @@ function updateHud(){
   $('php').style.width=clamp(player.hp/player.maxHp*100,0,100)+'%';
   $('lives').textContent='×'+Math.max(0,G.lives);
   $('timer').textContent=Math.max(0,Math.ceil(G.timer));
-  $('score').textContent='SKOR '+G.score;
+  $('score').textContent='SCORE '+G.score;
   const cb=$('combo'); cb.textContent=G.hits>=2?G.hits+' HITS!':'';
   const nearDrop=nearestDrop();
   const pp=$('pickup-prompt');
@@ -2370,7 +2388,7 @@ function updateHud(){
     pp.textContent='Z / HIT — GRAB!'; const px=clamp((grabbable.x-G.camX)/W*100,12,88), py=clamp((1-(grabbable.y+44)/180)*100,18,82);
     pp.style.left=px+'%'; pp.style.top=py+'%'; }
   else if(nearDrop&&G.mode==='play'&&!player.dead&&player.z<=0&&!dialogueActive()){ pp.style.display='block';
-    pp.textContent='E / AMBIL — '+(WEAPONS[nearDrop.type]?.name||(nearDrop.type==='medkit'?'MEDKIT':'MAKANAN'));
+    pp.textContent='E / TAKE - '+(WEAPONS[nearDrop.type]?.name||(nearDrop.type==='medkit'?'MEDKIT':'FOOD'));
     const px=clamp((nearDrop.x-G.camX)/W*100,12,88), py=clamp((1-(nearDrop.y+34)/180)*100,18,82);
     pp.style.left=px+'%'; pp.style.top=py+'%'; }
   else pp.style.display='none';
@@ -2379,8 +2397,8 @@ function updateHud(){
   const spFull=G.meter>=100;
   mf.style.background=spFull?'#fff3d0':'#d8a43c';
   mf.style.boxShadow=spFull?'0 0 10px 3px rgba(255,196,107,.95)':'none';
-  const ml=$('meter-label'); if(ml)ml.textContent=spFull?'SP ★ SIAP! B':'SP ★';
-  $('weapon-label').textContent=player.weapon?WEAPONS[player.weapon].name+' · '+player.weaponDur+'×':'TANGAN KOSONG';
+  const ml=$('meter-label'); if(ml)ml.textContent=spFull?'SP ★ READY! B':'SP ★';
+  $('weapon-label').textContent=player.weapon?WEAPONS[player.weapon].name+' · '+player.weaponDur+'×':'BARE HANDS';
   const boss=enemies.find(e=>TYPES[e.type].boss&&!e.dead);
   const near=boss||enemies.filter(e=>!e.dead).sort((a,b)=>dist2(player,a)-dist2(player,b))[0];
   // hide empty target bar/name/portrait during GO (score row stays)
@@ -2399,7 +2417,7 @@ function updateHud(){
   if(G.msgT>0&&(G.mode==='play'||G.mode==='cutscene')&&!G.paused&&!dialogueActive()){ G.msgT-=frameDt; if(G.msgT<=0)$('message').style.opacity=0; }
   if(G.debug){
     $('debug').style.display='block';
-    $('debug').textContent=`FPS ${G.fps.toFixed(0)}  JS ${G.jsMs.toFixed(2)}ms  DRAW ${renderer.info.render.calls}\nFIRST FRAME ${G.firstFrameMs.toFixed(0)}ms  STAGE ${G.stage+1} WAVE ${G.wave+1} MUSUH ${enemies.filter(e=>!e.dead).length}`;
+    $('debug').textContent=`FPS ${G.fps.toFixed(0)}  JS ${G.jsMs.toFixed(2)}ms  DRAW ${renderer.info.render.calls}\nFIRST FRAME ${G.firstFrameMs.toFixed(0)}ms  STAGE ${G.stage+1} WAVE ${G.wave+1} ENEMIES ${enemies.filter(e=>!e.dead).length}`;
   } else $('debug').style.display='none';
 }
 
@@ -2451,7 +2469,7 @@ window.__game={G,player,HEROES,SPECIAL_DUR,specialFrame,FLOOR_BASE_DY,ARMED_RUN_
   metrics:()=>({firstFrameMs:G.firstFrameMs,jsMs:G.jsMs,fps:G.fps,drawCalls:renderer.info.render.calls,mode:G.mode,stage:G.stage,wave:G.wave,score:G.score,playerHp:player.hp,alive:enemies.filter(e=>!e.dead).length})};
 // ---------- boot: preload ONLY wave-1 essentials, with real progress ----------
 // v74: NO time cap. The v73 12s cap released the loading screen into a
-// black, texture-less game on slow phones. Essentials are now ~0.8MB of
+// black, texture-less game on slow phones. Essentials are now ~1.2MB of
 // WebP and the gate simply waits for them (failures resolve too, with a
 // visible placeholder). Everything else loads lazily in the background.
 let essentialDone=false;
@@ -2460,31 +2478,32 @@ let essentialDone=false;
     if(!src||typeof Image==='undefined')return res(false);
     const img=new Image(); let done=false; const fin=v=>{if(!done){done=true;res(v);}}; img.onload=()=>fin(true); img.onerror=()=>fin(false); setTimeout(()=>fin(false),8000); img.src=src;
   });
+  // v87 true essentials only (~1.2MB): title + opening cutscene + wave 1.
+  // Weapon sheets, other cast, later backgrounds warm in background during
+  // the ~35s opening cutscene instead of gating first paint on slow phones.
   const jobs=[
-    ()=>bgLazy[0].ensure(), ()=>bgLazy[1].ensure(),
-    ()=>cssImg(portKai), ()=>cssImg(portVex), ()=>cssImg(portSpike), ()=>cssImg(PORTRAITS.cutter), ()=>cssImg(PORTRAITS.cobra),
+    ()=>bgLazy[0].ensure(),
+    ()=>cssImg(portKai), ()=>cssImg(portVex), ()=>cssImg(portSpike), ()=>cssImg(PORTRAITS.cutter), ()=>cssImg(PORTRAITS.ibu), ()=>cssImg(PORTRAITS.rara),
     ()=>sheetTex.kai.ensure(), ()=>runTex.kai.ensure(), ()=>armedRunTex.kai.ensure(),
+    ()=>sheetTex.vex.ensure(), ()=>runTex.vex.ensure(), ()=>armedRunTex.vex.ensure(),
     ()=>sheetTex.spike.ensure(), ()=>runTex.spike.ensure(),
     ()=>armedTex.spike.ensure(), ()=>armedRunTex.spike.ensure(),
-    // hero weapon sheets MUST land before play: first pickup on a slow
-    // phone used to show the boxy placeholder figure (user: kotak aneh)
-    ...Object.values(weaponTex).map(t=>()=>t.ensure()),
-    ...Object.values(specialTex).map(t=>()=>t.ensure()), // SP sheet ready before first full meter
-    ...['vex','cobra','gorate'].flatMap(k=>[()=>sheetTex[k].ensure(),()=>runTex[k].ensure(),
-      ...(armedRunTex[k]?[()=>armedRunTex[k].ensure()]:[]),...(armedTex[k]?[()=>armedTex[k].ensure()]:[])]),
+    ()=>sheetTex.ibu.ensure(), ()=>sheetTex.rara.ensure(),
+    ...Object.values(specialTex).map(t=>()=>t.ensure()),
     ...Object.keys(propTex).map(n=>()=>propTex[n].ensure()),
   ];
   let done=0;
-  bootProgress(25,'MEMUAT STAGE 1… 0/'+jobs.length);
+  bootProgress(25,'LOADING STAGE 1… 0/'+jobs.length);
   Promise.all(jobs.map(j=>Promise.resolve().then(j).catch(()=>false).then(ok=>{
-    done++; bootProgress(25+Math.round(done/jobs.length*70),'MEMUAT STAGE 1… '+done+'/'+jobs.length);
+    done++; bootProgress(25+Math.round(done/jobs.length*70),'LOADING STAGE 1… '+done+'/'+jobs.length);
     return ok;
   }))).then(()=>{
     essentialDone=true;
     try{ if(typeof window!=='undefined'&&window.__bootReady)window.__bootReady(); }catch(e){}
     // background warm-up: every remaining cast/boss/background/portrait
     // through the same queue, so no stage transition ever shows placeholders
-    for(const k of Object.keys(sheetTex)){
+    for(const t of Object.values(weaponTex))t.ensure(); // pickup sheets before first drop
+    for(const k of ['warden','cobra','gorate','bruno','cutter','landlord',...Object.keys(sheetTex)]){
       sheetTex[k].ensure();
       if(runTex[k])runTex[k].ensure();
       if(armedRunTex[k])armedRunTex[k].ensure();

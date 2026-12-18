@@ -1,9 +1,9 @@
 {
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Night Shift Brawl",
-  "tagline": "Satu shift malam. Lima stage. Semua preman kota.",
-  "description": "Beat'em up arcade 16-bit dengan cerita dan suara blip retro per tokoh: pilih Kai kurir shift malam atau Vex mantan anggota geng, lawan gelombang preman Lampu Padam di lima stage — atap, gang neon, gudang, stasiun, dojo — dialog cerita per stage dan boss, combo tiga pukulan, tendangan, dash, block, jurus spesial, sepuluh senjata rampasan, musik per stage dan tema boss.",
-  "genre": "action-adventure",
+  "tagline": "One night shift. Five stages. Every thug in the city.",
+  "description": "A 16-bit arcade beat'em up with a story: play as Kai, a night-shift courier whose mom's fried-rice lunch was seized as tribute by the Blackout gang, or Vex, a former gang member burning the forged debt book that threatens her sister Rara. Animated opening cutscenes, five stages - rooftop, neon alley, dock warehouse, station, dojo - per-stage story dialogue with retro voice blips, telegraphed boss fights, a three-hit combo, kicks, dash, block, grab and throw, a special move, ten scavenged weapons, and a different instrumental track for every stage plus a boss theme. Keyboard, mouse, and touch controls.",
+  "genre": "fighting",
   "kind": "game",
   "build": {
     "command": "npm run build",

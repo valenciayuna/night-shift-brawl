@@ -46,7 +46,7 @@ let code = fs.readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
 code = code.replace(/^import .*$/gm,'').replace(/^const MUSIC_FILES=.*$/m,'');
 const storyCode = fs.readFileSync(new URL('../src/story.js', import.meta.url),'utf8').replace('export const','const');
 code = storyCode + '\nconst MUSIC_FILES={};\n' + code;
-code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",sheetIbu="",sheetRara="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",portIbu="",portRara="",armedSpike="",armedCobra="",armedGorate="",armedBruno="",armedWarden="",armedCutter="",armedLandlord="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
+code = 'const bgRooftop="",bgAlley="",bgWarehouse="",keyArt="",sheetKai="",sheetSpike="",sheetCobra="",sheetGorate="",sheetWarden="",sheetCutter="",sheetLandlord="",sheetVex="",sheetBruno="",sheetIbu="",sheetRara="",bgSubway="",bgDojo="",propBarrel="",propCrate="",propBat="",propPipe="",propChain="",propKatana="",propBottle="",propWrench="",propCone="",propTrashcan="",propBox="",propFood="",propLunchbag="",propBook="",propParcel="",propSoda="",propMedkit="",propCrowbar="",propBrick="",runKai="",runSpike="",runCobra="",runVex="",runGorate="",runBruno="",runWarden="",runCutter="",runLandlord="",kaiWeaponsB="",kaiWeaponsA="",kaiWeaponsC="",vexWeaponsA="",vexWeaponsB="",vexWeaponsC="",portKai="",portSpike="",portCobra="",portGorate="",portVex="",portBruno="",portWarden="",portCutter="",portLandlord="",portIbu="",portRara="",armedSpike="",armedCobra="",armedGorate="",armedBruno="",armedWarden="",armedCutter="",armedLandlord="",armedRunKai="",armedRunSpike="",armedRunCobra="",armedRunGorate="",armedRunBruno="",armedRunVex="",armedRunWarden="",armedRunCutter="",armedRunLandlord="",specialKai="",specialVex="";\n' + code;
 vm.runInContext(code, sandbox, { filename:'main.js' });
 
 const game = sandbox.__game;
@@ -418,14 +418,14 @@ console.log('ALL SIM TESTS PASSED');
     for(let st=0;st<5;st++) for(const sc of ['intro','mid','boss','clear']){
       const lines=game.sceneLines(sc,st);
       assert(lines.length>=2, hero+' stage'+st+' '+sc+' dialogue lines='+lines.length);
-      assert(lines.every(l=>l.length===5&&l[0]&&l[1]&&l[2]&&l[3]&&l[4]), hero+' stage'+st+' '+sc+' line shape kind/name/ID/EN/expr');
+      assert(lines.every(l=>l.length===5&&l[0]&&l[1]&&l[2]&&l[3]===''&&l[4]), hero+' stage'+st+' '+sc+' line shape kind/name/EN/no-subtitle/expr (v87 all-English)');
     }
     assert(game.sceneLines('ending').length>=2, hero+' ending dialogue');
   }
   assert(game.MUSIC_TRACKS.length===5 && game.MUSIC_BOSS==='boss','5 stage music files + boss music file');
   game.selectHero('kai'); game.startGame(); frames(3); game.showScene('intro',null,0); frames(2);
   assert(game.dialogueActive(),'v63 intro dialogue opens');
-  game.advanceDialogue(); assert(sandbox.document.getElementById('dlg-en').textContent.length>5,'v86 EN subtitle synced, full after line completes');
+  game.advanceDialogue(); assert(sandbox.document.getElementById('dlg-text').textContent.length>5,'v87 English dialogue text full after line completes, no second subtitle');
   game.skipDialogue(); frames(3);
   // boss scene dialogue
   game.spawnBoss(); frames(2);
@@ -575,7 +575,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(index.includes('__bootFail')&&index.includes('boot-retry'),'v73 visible error + retry, never silent black');
   assert(!main.includes('eager:true'),'v73 music glob not eager');
   assert(!main.includes('new THREE.TextureLoader().load'),'v73 no eager TextureLoader at boot');
-  assert(main.includes('function lazyTexture')&&main.includes('MEMUAT STAGE 1'),'v73 lazy textures + essential preload progress');
+  assert(main.includes('function lazyTexture')&&main.includes('LOADING STAGE 1'),'v73 lazy textures + essential preload progress');
   assert(main.includes('webglcontextlost'),'v73 WebGL context-loss shows message');
   const bs=game.bootState();
   assert(bs.started>0&&bs.loaded>0,'v73 essential textures started/loaded ('+bs.loaded+'/'+bs.started+')');
@@ -592,7 +592,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(!main.includes('12000')&&!main.includes('Promise.race'),
     'v74 no boot time cap releasing into texture-less gameplay');
   assert(main.includes('if(essentialDone)startGame()'),'v74 start gated until essentials land');
-  assert(index.includes('Jaringan lambat')&&!index.includes("bootFail('Loading terlalu lama"),
+  assert(index.includes('Slow network')&&!index.includes("bootFail('Loading terlalu lama"),
     'v74 slow network keeps loading screen with message');
   assert((main.match(/\.webp'/g)||[]).length>=60&&!main.includes(".png'")&&!main.includes(".jpg'"),
     'v74 all imported images are WebP (~6x smaller than PNG)');
@@ -620,8 +620,8 @@ console.log('ALL SIM TESTS PASSED');
     'v75 punch SFX loud layered snap+thump (was 0.07-gain puff)');
   assert(main.includes('sfxGain.gain.value=.9')&&main.includes("addEventListener('touchstart',unlockAudio"),
     'v75 SFX master gain + touch audio unlock/resume');
-  assert(main.includes('Object.values(weaponTex).map(t=>()=>t.ensure())'),
-    'v75 hero weapon sheets preloaded at boot (no boxy placeholder pickup)');
+  assert(main.includes('for(const t of Object.values(weaponTex))t.ensure()'),
+    'v87 hero weapon sheets warm first in background during opening cutscene');
   assert(!/WEAPON_ROW=\{[^}]*crate/.test(main)&&main.includes("drawPropSprite('crate',player.x"),
     'v75 crate held as overhead prop, not pipe/chain sheet figure');
   assert(css.includes('@media (orientation:portrait)')&&css.includes('#dialogue{position:fixed'),
@@ -720,7 +720,7 @@ console.log('ALL SIM TESTS PASSED');
     assert(w===1536&&h===512,`v79 special ${kind} sheet 4x2 grid (${w}x${h})`);
   }
   assert(main.includes('specialCharge')&&main.includes('specialHit'),'v79 SP charge+hit SFX');
-  assert(main.includes('SP ★ SIAP! B'),'v79 meter full label');
+  assert(main.includes('SP ★ READY! B'),'v79 meter full label');
   for(const kind of ['kai','vex']){
     game.selectHero(kind); game.startGame(); frames(5); dismissDialogue();
     game.enemies.length=1; const e=game.enemies[0];
@@ -785,7 +785,7 @@ console.log('ALL SIM TESTS PASSED');
   assert(main.includes('stopBlips()'),'v82 blips stop on dialogue close/skip/mute');
   // story coherence anchors
   const all=JSON.stringify(game.SCENES);
-  for(const w of ['Rara','kereta terakhir','telur setengah matang','buku itu terbakar','upeti'])
+  for(const w of ['Rara','soft-boiled egg','tribute','forged'])
     assert(all.toLowerCase().includes(w.toLowerCase()),'v82 story anchor: '+w);
   let lines=0; for(const h of ['kai','vex']){ game.selectHero(h);
     for(let st=0;st<5;st++)for(const sc of ['intro','mid','boss','clear'])lines+=game.sceneLines(sc,st).length;
@@ -802,9 +802,9 @@ console.log('ALL SIM TESTS PASSED');
   const kai=game.openingShots('kai'), vex=game.openingShots('vex');
   assert(kai.length>=5&&vex.length>=5,'v83 opening shots kai='+kai.length+' vex='+vex.length);
   const kaiText=JSON.stringify(kai), vexText=JSON.stringify(vex);
-  for(const w of ['PAKET TERAKHIR','MEMERAS TOKO','DISITA','MENGEJAR','ATAP'])
+  for(const w of ['LAST PACKAGE','SHAKES DOWN','SEIZED','GIVES CHASE','ROOFTOP'])
     assert(kaiText.includes(w),'v83 kai opening beat: '+w);
-  for(const w of ['Rara','palsu','CUTTER','bakar buku','ATAP'])
+  for(const w of ['Rara','forged','CUTTER','burn that book','ROOFTOP'])
     assert(vexText.toLowerCase().includes(w.toLowerCase()),'v83 vex opening beat: '+w);
   assert(!kaiText.includes('Tinggal pulang'),'v83 no more sudden go-home-then-fight opening');
   for(const h of ['kai','vex'])for(let st=0;st<4;st++){
@@ -843,10 +843,10 @@ console.log('ALL SIM TESTS PASSED');
   assert(!/'vex'/.test(main.split('const STAGES')[1].split('];')[0]),'v84 no Vex clone enemies in waves');
 assert(!/vex:\{name:'VEX',hp/.test(main)&&!/armed\/vex/.test(main),'v85 no enemy Vex type/armed sheet at all');
 assert(/type==='vex'\|\|!TYPES\[type\]\)type='cobra'/.test(main),'v85 spawn guard converts vex to cobra');
-assert(JSON.stringify(game.openingShots('kai')).includes('IBU')&&JSON.stringify(game.openingShots('vex')).includes('RARA'),'v85 Ibu/Rara in openings');
-assert(JSON.stringify(game.endingShots('kai')).includes('IBU')&&JSON.stringify(game.endingShots('vex')).includes('RARA'),'v85 Ibu/Rara in endings');
+assert(JSON.stringify(game.openingShots('kai')).includes('MOM')&&JSON.stringify(game.openingShots('vex')).includes('RARA'),'v85 Ibu/Rara in openings');
+assert(JSON.stringify(game.endingShots('kai')).includes('MOM')&&JSON.stringify(game.endingShots('vex')).includes('RARA'),'v85 Ibu/Rara in endings');
 assert(game.VOICE_BLIP.ibu&&game.VOICE_BLIP.rara&&game.VOICE_BLIP.ibu[0]!==game.VOICE_BLIP.rara[0],'v85 Ibu/Rara own blip pitch');
-  assert(story.includes('di tangan Cutter'),'v84 debt book location consistent (Cutter)');
+  assert(story.includes('Cutter'),'v84 debt book location consistent (Cutter)');
   assert(main.includes("G.mode==='cutscene')&&!G.paused"),'v84 cutscene music audible (ducked)');
   assert(main.includes('busyNow'),'v84 dash/pickup state not cancelled by movement');
   assert(main.includes('inputBuffer'),'v84 input buffering present');
@@ -858,7 +858,7 @@ assert(game.VOICE_BLIP.ibu&&game.VOICE_BLIP.rara&&game.VOICE_BLIP.ibu[0]!==game.
 {
   const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert(main.includes("cutter:armedCutter,landlord:armedLandlord"),'v86 cutter+landlord dedicated armed sheets wired');
-  assert(main.includes('poiseMax')&&main.includes('PERTAHANAN'),'v86 boss poise anti-stunlock');
+  assert(main.includes('poiseMax')&&main.includes('GUARD BROKEN'),'v86 boss poise anti-stunlock');
   assert(main.includes("atkKind='phantom'")&&main.includes("atkKind='rush'")&&main.includes("atkKind='slam'"),'v86 boss specials phantom/rush/slam');
   assert(main.includes('rematch'),'v86 repeat bosses scaled');
   for(const f of ['cutter','landlord']){
@@ -866,4 +866,19 @@ assert(game.VOICE_BLIP.ibu&&game.VOICE_BLIP.rara&&game.VOICE_BLIP.ibu[0]!==game.
     assert(b.readUInt32BE(16)===1024&&b.readUInt32BE(20)===256,'v86 armed '+f+' 1024x256 sheet');
   }
   console.log('ok - v86 boss asserts');
+}
+
+// v87 all-English + polish asserts
+{
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const index=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const cfg=JSON.parse(fs.readFileSync(new URL('../opengame.json',import.meta.url),'utf8'));
+  assert(cfg.genre==='fighting'&&/beat'em up/.test(cfg.description)&&!/bekal|upeti|geng/i.test(cfg.description),'v87 config English + fighting genre');
+  assert(!/MULAI MAIN|LEWATI|TANGAN KOSONG|MEMUAT|SHIFT MALAM/.test(index+main),'v87 no Indonesian UI strings');
+  assert(!index.includes('dlg-en'),'v87 no second subtitle element');
+  assert(main.includes("prop:'lunchbag'")&&main.includes("prop:'book'")&&main.includes("prop:'parcel'"),'v87 lunch bag/book/parcel props in cutscenes');
+  assert(!main.includes("prop:'food'"),'v87 no roast-chicken plate as lunch bag');
+  assert(game.endingShots('kai').length===3&&game.endingShots('vex').length===3,'v87 ending third shot uses final line');
+  assert(main.includes('OFF-SCREEN'),'v87 off-screen boss speaker labelled');
+  console.log('ok - v87 english/polish asserts');
 }
